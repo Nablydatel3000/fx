@@ -1,0 +1,14 @@
+{
+  "scope": "static identity checks only; NOT MQL5 compilation / NOT MT5 runtime",
+  "control_commit": "ad089e6193ad9ab949f3a5514c0a9ff394d8b61f",
+  "source_path": "liquidity_sweep_fixed_v1/EURUSD_M5_LiquiditySweep_fixed_v1.mq5",
+  "sha256": "55b865a6ddb126fb1d89beafaa08b752a0fbd45ebf444dbd7d1c7ffe1acfe61c",
+  "bytes": 59774,
+  "lines": 964,
+  "matches_control_blob": true,
+  "local_baseline_sha256": "7a99cebf64fbc0b85a0daa6a35aea702c99d29c517cfd7aa5f432bd47bcdf5a5",
+  "expected_baseline_sha256": "7a99cebf64fbc0b85a0daa6a35aea702c99d29c517cfd7aa5f432bd47bcdf5a5",
+  "baseline_check": "PASS",
+  "changed_tracked_mq5_vs_control": [],
+  "status": "PASS"
+}

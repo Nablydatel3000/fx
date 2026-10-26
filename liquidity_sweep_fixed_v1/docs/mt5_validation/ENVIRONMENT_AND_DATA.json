@@ -1,0 +1,106 @@
+{
+  "date_user_timezone": "2026-10-26 Europe/Saratov",
+  "platform": "Linux",
+  "architecture": "x86_64",
+  "commands_found_in_PATH": {
+    "metaeditor64": false,
+    "metaeditor": false,
+    "MetaEditor64.exe": false,
+    "MetaEditor.exe": false,
+    "terminal64": false,
+    "terminal64.exe": false,
+    "terminal.exe": false,
+    "wine": false,
+    "wine64": false,
+    "pwsh": false,
+    "powershell": false
+  },
+  "scoped_installation_scan": [
+    {
+      "root": "/workspace",
+      "status": "SCANNED",
+      "binary_candidates": 0,
+      "cache_candidates": 0,
+      "unreadable_subdirectories": 0
+    },
+    {
+      "root": "/opt",
+      "status": "SCANNED_WITH_GAPS",
+      "binary_candidates": 0,
+      "cache_candidates": 0,
+      "unreadable_subdirectories": 1
+    },
+    {
+      "root": "/home",
+      "status": "SCANNED",
+      "binary_candidates": 0,
+      "cache_candidates": 0,
+      "unreadable_subdirectories": 0
+    },
+    {
+      "root": "/mnt",
+      "status": "SCANNED",
+      "binary_candidates": 0,
+      "cache_candidates": 0,
+      "unreadable_subdirectories": 0
+    },
+    {
+      "root": "/root/.wine",
+      "status": "PERMISSION_DENIED",
+      "binary_candidates": 0,
+      "cache_candidates": 0,
+      "unreadable_subdirectories": 0
+    }
+  ],
+  "scope_note": "Accessible directories only. An inaccessible installation or user Windows terminal is not usable here. Not a whole-machine absence proof.",
+  "compilation": {
+    "status": "NOT TESTED",
+    "errors": null,
+    "warnings": null,
+    "compiler_log": null,
+    "reason": "No accessible MetaEditor/MT5 installation identified."
+  },
+  "backtest": {
+    "status": "NOT TESTED",
+    "tester_report": null,
+    "reason": "No accessible MT5, no successful MQL5 compilation, no identified FxPro raw history/calendar evidence."
+  },
+  "local_ls_calendars": [
+    {
+      "relative_path": "liquidity_sweep_fixed_v1/MQL5/Files/LiquiditySweep/server_offsets.csv",
+      "exists": false,
+      "bytes": null,
+      "has_nonwhitespace_content": null,
+      "historical_authenticity": "NOT TESTED"
+    },
+    {
+      "relative_path": "liquidity_sweep_fixed_v1/MQL5/Files/LiquiditySweep/news.csv",
+      "exists": false,
+      "bytes": null,
+      "has_nonwhitespace_content": null,
+      "historical_authenticity": "NOT TESTED"
+    },
+    {
+      "relative_path": "liquidity_sweep_fixed_v1/MQL5/Files/LiquiditySweep/early_closes.csv",
+      "exists": false,
+      "bytes": null,
+      "has_nonwhitespace_content": null,
+      "historical_authenticity": "NOT TESTED"
+    },
+    {
+      "relative_path": "liquidity_sweep_fixed_v1/MQL5/Files/LiquiditySweep/pd_sessions.csv",
+      "exists": true,
+      "bytes": 2,
+      "has_nonwhitespace_content": false,
+      "historical_authenticity": "NOT TESTED"
+    }
+  ],
+  "workspace_csv_schema_inventory": {
+    "all_workspace_csv": 9,
+    "candidate_fixed_ls_diagnostic_csv": 0,
+    "candidate_raw_ohlc_csv": 0,
+    "candidate_tick_csv": 0,
+    "other_strategy_diagnostic_csv": 1
+  },
+  "data_note": "Other-strategy CSV/calendars and comparison placeholders are not FxPro fixed-v1 validation data. Candidates are not authenticated data."
+}

@@ -1,0 +1,72 @@
+{
+  "status": "NOT TESTED",
+  "synthetic_data_used": false,
+  "mt5_executed": false,
+  "reason": "No accessible MetaEditor/MT5 installation and no identified authentic FxPro evidence for this EA.",
+  "checks": {
+    "mql5_compilation": {
+      "status": "NOT TESTED",
+      "evidence": null
+    },
+    "winter_UTC_plus_2": {
+      "status": "NOT TESTED",
+      "evidence": null
+    },
+    "summer_UTC_plus_3": {
+      "status": "NOT TESTED",
+      "evidence": null
+    },
+    "DST_transitions": {
+      "status": "NOT TESTED",
+      "evidence": null
+    },
+    "deal_tick_bar_time_alignment": {
+      "status": "NOT TESTED",
+      "evidence": null
+    },
+    "LoadSellAsk_actual_tick_selection": {
+      "status": "NOT TESTED",
+      "evidence": null
+    },
+    "MFE_MAE_actual_holding_interval": {
+      "status": "NOT TESTED",
+      "evidence": null
+    },
+    "PD_Friday_Monday": {
+      "status": "NOT TESTED",
+      "evidence": null
+    },
+    "PD_holidays_short_sessions": {
+      "status": "NOT TESTED",
+      "evidence": null
+    },
+    "PD_missing_M5_bars": {
+      "status": "NOT TESTED",
+      "evidence": null
+    },
+    "actual_partial_fills_and_event_sequence": {
+      "status": "NOT TESTED",
+      "evidence": null
+    },
+    "final_financial_CSV_reconciliation": {
+      "status": "NOT TESTED",
+      "evidence": null
+    },
+    "real_tick_backtest": {
+      "status": "NOT TESTED",
+      "evidence": null
+    }
+  },
+  "PD_excluded_dates": null,
+  "PD_excluded_dates_note": "Unknown, not an empty verified list.",
+  "tester_metrics": {
+    "trades": null,
+    "net_profit": null,
+    "profit_factor": null,
+    "max_drawdown": null,
+    "average_trade": null,
+    "win_rate": null
+  },
+  "real_tester_reports": [],
+  "actual_fixed_v1_diagnostic_CSV": []
+}

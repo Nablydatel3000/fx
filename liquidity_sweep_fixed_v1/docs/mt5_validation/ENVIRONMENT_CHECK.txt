@@ -1,0 +1,5 @@
+PASS: source bytes match control commit; local baseline check: PASS
+PASS: no tracked MQ5 changes vs control: True
+NOT TESTED: MQL5 compilation; errors/warnings unknown; no compilation log exists.
+NOT TESTED: FxPro winter/summer/DST ticks and bars, actual financial CSV, Strategy Tester backtest.
+Inventory evidence written; no synthetic prices, orders, credentials or account details exported.
