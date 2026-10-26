@@ -1,0 +1,182 @@
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cfloat>
+#include <cstdio>
+#include <ctime>
+#include <iostream>
+#include <string>
+#include <vector>
+using string=std::string;using datetime=long;
+const double P=0.00001,LOT=0.01;const int _Digits=5,TP_POINTS=100;const string _Symbol="EURUSD";
+enum ENUM_ORDER_STATE {ORDER_STATE_STARTED,ORDER_STATE_PLACED,ORDER_STATE_PARTIAL,ORDER_STATE_FILLED,ORDER_STATE_CANCELED,ORDER_STATE_REJECTED,ORDER_STATE_EXPIRED};
+enum ENUM_ORDER_TYPE {ORDER_TYPE_BUY,ORDER_TYPE_SELL};
+enum ENUM_DEAL_ENTRY {DEAL_ENTRY_IN,DEAL_ENTRY_OUT,DEAL_ENTRY_INOUT,DEAL_ENTRY_OUT_BY};
+// Enum spelling is shared with source; these mock numeric values are NOT asserted to be SDK values.
+__ENUM_RETCODES__
+const int TIME_DATE=1,TIME_SECONDS=2,PERIOD_M5=5,COPY_TICKS_ALL=0,DEAL_ORDER=1,DEAL_SYMBOL=2,DEAL_MAGIC=3,DEAL_ENTRY=4,DEAL_VOLUME=5,POSITION_VOLUME=6,POSITION_TYPE=7,POSITION_IDENTIFIER=8,POSITION_PRICE_OPEN=9,POSITION_SL=10,POSITION_TP=11,POSITION_TYPE_BUY=0,ACCOUNT_MARGIN_FREE=1;
+const int Independent=0,Fast=0,Basic=0;
+struct MqlDateTime {int year=0,mon=0,day=0,hour=0,min=0,sec=0,day_of_week=0;};
+struct MqlRates {long time=0;double open=1.1,high=1.101,low=1.099,close=1.1;long tick_volume=5;};
+struct MqlTick {long time=0,time_msc=0;double bid=0,ask=0;};
+struct Level {int category=0,side=0;double price=0;long born=0,expires=0;string id;};
+struct Setup {bool valid=false;int side=0;double low=0,high=0,askHigh=0;long bar=0;Level a,b;bool pair=false;};
+struct PDWindow {long day=0,a=0,b=0;};
+struct Offset {long a,b;int seconds;};
+struct Event {long t;};
+struct Flight {bool active=false,delayed=false,partial=false;unsigned long order=0,request_id=0,position=0;int side=0;long sent=0,sent_msc=0;double volume=0;Setup setup;};
+struct OrderState {bool found=false,active=false;ENUM_ORDER_STATE state=ORDER_STATE_STARTED;double initial=0,remaining=0;};
+struct MqlTradeResult {unsigned long order=0,deal=0,request_id=0;unsigned int retcode=0;string comment;};
+struct DPosition {unsigned long id=0;int side=0,entries=0,exits=0;long opened=0,closed=0;double volumeIn=0,volumeOut=0,entrySum=0,net=0;string closeReason;};
+__DROW__
+template<class T> void ZeroMemory(T &x){x=T{};}
+template<class T> int ArraySize(const std::vector<T>&v){return (int)v.size();}
+template<class T> void ArrayResize(std::vector<T>&v,int n){v.resize(n);}
+template<class T,class V> void ArrayInitialize(std::vector<T>&v,V x){std::fill(v.begin(),v.end(),x);}
+double MathMax(double a,double b){return std::max(a,b);}double MathMin(double a,double b){return std::min(a,b);}double MathAbs(double a){return std::abs(a);}double MathRound(double a){return std::round(a);}bool MathIsValidNumber(double a){return std::isfinite(a);}
+double NormalizeDouble(double x,int d){double n=std::pow(10,d);return std::round(x*n)/n;}
+long StructToTime(MqlDateTime x){std::tm z{};z.tm_year=x.year-1900;z.tm_mon=x.mon-1;z.tm_mday=x.day;z.tm_hour=x.hour;z.tm_min=x.min;z.tm_sec=x.sec;return timegm(&z);}
+void TimeToStruct(long t,MqlDateTime &x){auto z=*gmtime(&t);x.year=z.tm_year+1900;x.mon=z.tm_mon+1;x.day=z.tm_mday;x.hour=z.tm_hour;x.min=z.tm_min;x.sec=z.tm_sec;x.day_of_week=z.tm_wday;}
+string TimeToString(long,int){return "mock date";}
+string IntegerToString(int x){return std::to_string(x);}
+template<class... T> string StringFormat(const char* s,T...){return s;}
+std::vector<PDWindow> pdWindows;bool pdWindowsInvalid=false;std::vector<Offset> offsets;std::vector<Event> early,events;
+long clockNow=0,lastbar=0,lastCloseAttempt=0,lastCancelAttempt=0;
+unsigned long InpMagic=30005001;bool InpDiagnosticsEnabled=true,awaitingFill=false,emergencyClose=false;
+Setup diagSetup,submitted;double diagEntry=0,diagSL=0,diagTP=0;
+Flight entryFlight,closeFlight;
+int stopsCalls=0,lateStops=0;
+int positions=0,openSent=0,closeSent=0,consumeCalls=0,rebases=0;double positionVolume=.01;
+long advanceDuringMargin=0,mapEnds=0;bool newsEnabled=false,hasNewsCoverage=true,historyReady=true,orderKnown=false;unsigned long uniqueOrder=0;OrderState mockOrder;
+MqlTick quote;std::vector<MqlTick> historyTicks;
+std::vector<string> logLines;
+struct MockDeal{unsigned long order;int entry;double volume;};std::vector<MockDeal> deals;
+void Log(string x){logLines.push_back(x);}
+void DiagFlight(string,string,Flight&){}void DiagTrade(string,string,Setup&,MqlTradeResult&,double,double,double,unsigned long){}
+void SaveDLink(unsigned long,Setup&,double,double,double){}
+void DSetupForPosition(unsigned long,Setup&){}
+void RebasePositions(Setup&){rebases++;}
+void ConsumeExecuted(Setup&){consumeCalls++;}
+bool Used(string){return false;}
+bool HasPosition(){return positions>0||closeFlight.active;}
+long TimeCurrent(){return clockNow;}
+bool SymbolInfoTick(string,MqlTick &q){q=quote;return true;}
+int GetLastError(){return 0;}void ResetLastError(){}
+int CopyTicksRange(string,std::vector<MqlTick>&out,int,unsigned long a,unsigned long b){out.clear();if(!historyReady)return -1;for(auto &q:historyTicks)if((unsigned long)q.time_msc>=a&&(unsigned long)q.time_msc<=b)out.push_back(q);return (int)out.size();}
+bool NewsAllowed(long t){if(!newsEnabled)return true;if(!hasNewsCoverage)return false;for(auto &e:events)if(std::abs(t-e.t)<=900)return false;return true;}
+int StopsToday(long){stopsCalls++;return stopsCalls>1?lateStops:0;}
+bool StopsLegal(int,double,double,MqlTick&,bool=false){return true;}
+bool OrderCalcMargin(ENUM_ORDER_TYPE,string,double,double,double &m){m=1;clockNow+=advanceDuringMargin;return true;}
+double AccountInfoDouble(int){return 1000;}
+long iTime(string,int,int){return lastbar;}
+struct TradeMock {
+ unsigned int nextCode=TRADE_RETCODE_DONE;
+ bool Buy(double,string,double,double,double,string){openSent++;return true;}
+ bool Sell(double,string,double,double,double,string){openSent++;return true;}
+ bool PositionClose(unsigned long){closeSent++;return true;}
+ void Result(MqlTradeResult &r){r.order=42;r.deal=nextCode==TRADE_RETCODE_DONE?10:0;r.retcode=nextCode;r.request_id=1;}
+} trade;
+void CancelEntryRemainder(){}
+int PositionsTotal(){return positions;}
+unsigned long PositionGetTicket(int){return 555;}
+bool OwnSelected(){return true;}
+bool PositionSelectByTicket(unsigned long){return positions>0;}
+long PositionGetInteger(int prop){return prop==POSITION_TYPE?POSITION_TYPE_BUY:555;}
+double PositionGetDouble(int){return positionVolume;}
+bool ReadOrder(unsigned long id,OrderState &s){s=mockOrder;return id>0&&orderKnown;}
+unsigned long FindFlightOrder(Flight&){return uniqueOrder;}
+bool HistorySelect(long,long){return historyReady;}
+int HistoryDealsTotal(){return (int)deals.size();}
+unsigned long HistoryDealGetTicket(int i){return i+1;}
+long HistoryDealGetInteger(unsigned long id,int prop){auto &d=deals.at(id-1);if(prop==DEAL_ORDER)return d.order;if(prop==DEAL_MAGIC)return InpMagic;if(prop==DEAL_ENTRY)return d.entry;return 0;}
+string HistoryDealGetString(unsigned long,int){return _Symbol;}
+double HistoryDealGetDouble(unsigned long id,int){return deals.at(id-1).volume;}
+// Actual extracted functions, except for mechanical vector syntax at array declarations.
+__FUNCTIONS__
+void reset(){
+ pdWindows.clear();pdWindowsInvalid=false;offsets={{0,4102444800L,0}};early.clear();events.clear();
+ clockNow=Stamp(2025,1,6,12);lastbar=clockNow;quote={clockNow,clockNow*1000,1.10000,1.10010};
+ stopsCalls=lateStops=0;positions=openSent=closeSent=consumeCalls=rebases=0;positionVolume=.01;advanceDuringMargin=0;mapEnds=0;
+ newsEnabled=false;hasNewsCoverage=historyReady=true;orderKnown=false;uniqueOrder=0;mockOrder={};deals.clear();historyTicks.clear();logLines.clear();
+ awaitingFill=emergencyClose=false;entryFlight={};closeFlight={};lastCloseAttempt=lastCancelAttempt=0;trade.nextCode=TRADE_RETCODE_DONE;
+}
+Setup signal(){Setup s;s.valid=true;s.side=1;s.low=1.09980;s.high=1.10020;s.a.id="L";s.a.expires=Stamp(2025,1,8);return s;}
+MqlTick tq(long ms,double bid,double ask){return {ms/1000,ms,bid,ask};}
+int main(){int groups=0;
+ reset();assert(PreviousWeekday(Stamp(2025,1,6))==Stamp(2025,1,3));assert(PreviousWeekday(Stamp(2025,1,7))==Stamp(2025,1,6));groups++;
+ // Previous Friday requires actual complete verified session; Sunday quotes never replace it.
+ long friday=Stamp(2025,1,3),monday=Stamp(2025,1,6);std::vector<MqlRates> bars;
+ pdWindows.push_back({friday,friday,friday+22*3600});
+ for(long t=friday;t<friday+22*3600;t+=300){MqlRates x;x.time=t;bars.push_back(x);}
+ MqlRates sunday;sunday.time=Stamp(2025,1,5,22);sunday.high=9;bars.push_back(sunday);
+ double hi,lo;string why;assert(CompletePreviousDay(bars,bars.size(),PreviousWeekday(monday),monday,hi,lo,why));assert(hi<2);groups++;
+ auto gap=bars;gap.erase(gap.begin()+5);assert(!CompletePreviousDay(gap,gap.size(),friday,monday,hi,lo,why));groups++;
+ auto dupe=bars;dupe.push_back(bars[0]);assert(!CompletePreviousDay(dupe,dupe.size(),friday,monday,hi,lo,why));groups++;
+ pdWindows.clear();assert(!CompletePreviousDay(bars,bars.size(),friday,monday,hi,lo,why));groups++;
+ // Full ordinary weekday requires all 288 slots; data must be already closed.
+ bars.clear();for(long t=monday;t<monday+86400;t+=300){MqlRates x;x.time=t;bars.push_back(x);}
+ assert(CompletePreviousDay(bars,bars.size(),monday,monday+86400,hi,lo,why));
+ assert(!CompletePreviousDay(bars,bars.size(),monday,monday+86399,hi,lo,why));groups++;
+ reset();MqlRates r;r.time=Stamp(2025,1,6,12);r.open=1.10000;r.low=1.09980;r.high=r.close=1.10020;
+ std::vector<MqlTick> ticks={tq(r.time*1000,1.10000,1.10010),tq(r.time*1000+100000,1.09980,1.09990),tq(r.time*1000+120000,1.10020,1.10030)};
+ double ah;assert(ValidateSellTicks(r,ticks,ticks.size(),P,ah,why));assert(std::abs(ah-1.10030)<1e-10);groups++;
+ auto mismatch=ticks;mismatch[2].bid=1.10010;assert(!ValidateSellTicks(r,mismatch,mismatch.size(),P,ah,why));
+ mismatch=ticks;mismatch[1].ask=0;assert(!ValidateSellTicks(r,mismatch,mismatch.size(),P,ah,why));
+ mismatch=ticks;mismatch[1].time_msc=r.time*1000-1;assert(!ValidateSellTicks(r,mismatch,mismatch.size(),P,ah,why));
+ mismatch=ticks;mismatch[2].time_msc=(r.time+300)*1000;mismatch[2].time=r.time+300;assert(!ValidateSellTicks(r,mismatch,mismatch.size(),P,ah,why));groups++;
+ // Complete lifecycle, no-fill cancellations/expiry/rejection clear; unknown outcomes stay blocked.
+ for(auto state:{ORDER_STATE_CANCELED,ORDER_STATE_EXPIRED,ORDER_STATE_REJECTED}){
+  reset();entryFlight.active=true;entryFlight.order=42;entryFlight.sent=clockNow-10;entryFlight.setup=signal();awaitingFill=true;
+  orderKnown=true;mockOrder={true,false,state,.01,.01};ReconcileFlight(entryFlight,true);
+  assert(!entryFlight.active&&!awaitingFill&&consumeCalls==0);
+ }groups++;
+ reset();entryFlight.active=true;entryFlight.order=42;orderKnown=true;mockOrder={true,false,ORDER_STATE_REJECTED,.01,0};ReconcileFlight(entryFlight,true);assert(!entryFlight.active);groups++;
+ reset();entryFlight.active=true;entryFlight.order=42;orderKnown=true;mockOrder={true,false,ORDER_STATE_FILLED,.01,0};ReconcileFlight(entryFlight,true);assert(entryFlight.active);
+ deals.push_back({42,DEAL_ENTRY_IN,.01});ReconcileFlight(entryFlight,true);assert(!entryFlight.active&&consumeCalls==1);groups++;
+ reset();entryFlight.active=true;entryFlight.order=42;orderKnown=true;mockOrder={true,false,ORDER_STATE_CANCELED,.01,.006};deals.push_back({42,DEAL_ENTRY_IN,.004});ReconcileFlight(entryFlight,true);assert(!entryFlight.active&&emergencyClose);groups++;
+ reset();entryFlight.active=true;entryFlight.order=0;ReconcileFlight(entryFlight,true);assert(entryFlight.active);
+ orderKnown=true;entryFlight.order=42;historyReady=false;ReconcileFlight(entryFlight,true);assert(entryFlight.active);
+ assert(!DefinitiveReject(TRADE_RETCODE_TIMEOUT)&&!DefinitiveReject(TRADE_RETCODE_CONNECTION));groups++;
+ reset();MqlTradeResult res;res.retcode=TRADE_RETCODE_TIMEOUT;Setup s=signal();CaptureFlight(entryFlight,s,1,0,.01,false,res,true,clockNow,clockNow*1000);assert(entryFlight.active&&entryFlight.sent==clockNow);groups++;
+ reset();entryFlight.active=true;entryFlight.order=0;MqlTradeResult rejected;rejected.retcode=TRADE_RETCODE_REJECT;ApplyRequestReport(entryFlight,rejected,true);assert(!entryFlight.active&&!awaitingFill);
+ reset();entryFlight.active=true;MqlTradeResult timeout;timeout.retcode=TRADE_RETCODE_TIMEOUT;ApplyRequestReport(entryFlight,timeout,true);assert(entryFlight.active);groups++;
+ // Closing PLACED request is not resent; known cancellation can be retried on a NEW second.
+ reset();positions=1;trade.nextCode=TRADE_RETCODE_PLACED;ForceClose("test");ForceClose("test");assert(closeSent==1&&closeFlight.active);
+ orderKnown=true;mockOrder={true,false,ORDER_STATE_CANCELED,.01,.01};ReconcileFlight(closeFlight,false);assert(!closeFlight.active);clockNow++;ForceClose("retry");assert(closeSent==2);groups++;
+ // Enter uses actual extracted preflight. Fixed quote, clock advances during margin -> final checks deny.
+ for(int diag:{0,1}){reset();InpDiagnosticsEnabled=diag;Setup x=signal();Enter(x,clockNow);assert(openSent==1);}groups++;
+ reset();clockNow=Stamp(2025,1,6,21,55);lastbar=clockNow;quote={clockNow,clockNow*1000,1.10000,1.10010};advanceDuringMargin=300;s=signal();Enter(s,clockNow);assert(openSent==0);groups++;
+ reset();clockNow=Stamp(2025,1,10,21,40);lastbar=clockNow;quote={clockNow,clockNow*1000,1.10000,1.10010};advanceDuringMargin=300;s=signal();s.a.expires=clockNow+86400;Enter(s,clockNow);assert(openSent==0);groups++;
+ reset();clockNow=Stamp(2025,1,6,10,40);lastbar=clockNow;quote={clockNow,clockNow*1000,1.10000,1.10010};advanceDuringMargin=300;newsEnabled=true;events={{Stamp(2025,1,6,11)}};s=signal();Enter(s,clockNow);assert(openSent==0);groups++;
+ reset();advanceDuringMargin=1;offsets[0].b=clockNow+1;s=signal();Enter(s,clockNow);assert(openSent==0);groups++;
+ reset();advanceDuringMargin=300;early={{clockNow+300}};s=signal();Enter(s,clockNow);assert(openSent==0);groups++;
+ reset();advanceDuringMargin=1;offsets.push_back({clockNow+1,clockNow+1000,0});s=signal();Enter(s,clockNow);assert(openSent==0);groups++;
+ reset();lateStops=2;s=signal();Enter(s,clockNow);assert(openSent==0);groups++;
+ // Historical MFE/MAE only: future quote appended beyond the exit cannot alter the result.
+ reset();DPosition p;p.side=1;p.entries=p.exits=1;p.volumeIn=p.volumeOut=.01;p.opened=1000;p.closed=4000;DRow row;
+ historyTicks={tq(900,1.09990,1.10000),tq(2000,1.10050,1.10060),tq(3000,1.09970,1.09980),tq(4000,1.10020,1.10030)};
+ assert(ReplayExcursions(p,1.10000,row));assert(std::abs(row.mfe-50)<1e-7&&std::abs(row.mae-30)<1e-7);
+ double beforeMfe=row.mfe,beforeMae=row.mae;historyTicks.push_back(tq(5000,1.20000,1.20010));DRow after;assert(ReplayExcursions(p,1.10000,after));assert(row.mfe==beforeMfe&&after.mfe==beforeMfe&&after.mae==beforeMae);groups++;
+ p.side=-1;historyTicks={tq(900,1.10000,1.10010),tq(2000,1.09940,1.09950),tq(3000,1.10020,1.10030),tq(4000,1.10000,1.10010)};DRow sell;
+ assert(ReplayExcursions(p,1.10000,sell));assert(std::abs(sell.mfe-50)<1e-7&&std::abs(sell.mae-30)<1e-7);groups++;
+ // UTC contract regression: server deal labels +2/+3h must query the same UTC ticks.
+ for(int off:{7200,10800}) {
+  reset();offsets={{0,4102444800L,off}};
+  p.side=1;p.entries=p.exits=1;p.volumeIn=p.volumeOut=.01;
+  p.opened=(1000L+off)*1000+123;p.closed=(1003L+off)*1000+456;
+  historyTicks={tq(1000123,1.10000,1.10010),tq(1001000,1.10050,1.10060),tq(1002000,1.09970,1.09980),tq(1003456,1.10020,1.10030),tq((1002L+off)*1000,1.2,1.21)};
+  DRow shifted;assert(ReplayExcursions(p,1.1,shifted));
+  assert(std::abs(shifted.mfe-50)<1e-7&&std::abs(shifted.mae-30)<1e-7);
+  assert(shifted.first==1000123&&shifted.last==1003456);
+ }groups++;
+ // Offset changes between endpoints: convert both, retain fractional milliseconds.
+ reset();offsets={{0,2000,7200},{2000,4102444800L,10800}};
+ p.opened=(1999L+7200)*1000+123;p.closed=(2001L+10800)*1000+456;
+ historyTicks={tq(1999123,1.1,1.1001),tq(2000000,1.1005,1.1006),tq(2001456,1.0997,1.0998)};
+ DRow transition;assert(ReplayExcursions(p,1.1,transition));assert(transition.last==2001456);groups++;
+ // Overlapping server labels at a backward change cannot be uniquely inverted.
+ reset();offsets={{0,2000,10800},{2000,4102444800L,7200}};
+ p.opened=10000000;p.closed=10001000;DRow ambiguous;assert(!ReplayExcursions(p,1.1,ambiguous));groups++;
+ historyReady=false;DRow unavailable;assert(!ReplayExcursions(p,1.1,unavailable));groups++;
+ std::cout<<"PASS: "<<groups<<" scenario groups on extracted production functions; mocked MT5/broker layer.\n";
+}

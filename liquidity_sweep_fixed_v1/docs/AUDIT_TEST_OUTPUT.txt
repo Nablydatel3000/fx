@@ -1,0 +1,15 @@
+Reproducibility check in temporary clone WITHOUT the untracked baseline.
+Mocked MT5 API / C++17 and synthetic CSV only. No MetaEditor/MT5.
+
+test_fixed.py
+PASS: 30 scenario groups on extracted production functions; mocked MT5/broker layer.
+PASS: published parent as comparison; 26 preserved functions; SL/TP/lot/spread/two-SL gate retained; 40-column diagnostic schema.
+PASS: diagnostics cannot toggle execution flags; historical excursions are only called after trading in OnTester.
+NOT RUN: MetaEditor MQL5 compilation, actual MT5 callbacks/backtest, broker costs/data/calendar authenticity or diagnostic timing equivalence.
+Fixed SHA256: 55b865a6ddb126fb1d89beafaa08b752a0fbd45ebf444dbd7d1c7ffe1acfe61c
+
+test_audit_accounting.py
+PASS: extracted DiagDeal/DiagFinalize; two sequential positions, out-of-order/repeated callbacks, late fee revision, final rebuild/no double count, idempotent finalization. MOCK MT5 history; NOT MQL5 compilation.
+
+test_diagnostics.py
+PASS: synthetic final-fee revision/no double count, net reconciliation, duplicate/incomplete rejection, missing MFE remains missing.

@@ -859,25 +859,30 @@ void Excursion(int side,double entry,double bid,double ask,double &mfe,double &m
  mfe=MathMax(mfe,value); mae=MathMax(mae,-value);
 }
 bool ReplayExcursions(DPosition &p,double entry,DRow &r) {
- if(p.entries!=1||p.exits<1||p.opened<=0||p.closed<p.opened||MathAbs(p.volumeIn-p.volumeOut)>1e-8) { r.quality="INCOMPLETE_OR_MULTIPLE_ENTRY_POSITION"; return false; }
+ if(p.entries!=1||p.exits<1||p.opened<=0||p.closed<=0||MathAbs(p.volumeIn-p.volumeOut)>1e-8) { r.quality="INCOMPLETE_OR_MULTIPLE_ENTRY_POSITION"; return false; }
  datetime openedUTC,closedUTC;
  if(!ServerUTC((datetime)(p.opened/1000),openedUTC)||!ServerUTC((datetime)(p.closed/1000),closedUTC)||closedUTC<openedUTC) { r.quality="ENTRY_EXIT_TIME_UNMAPPED_OR_AMBIGUOUS"; return false; }
- // A seed request obtains the last available quote before entry; do not backfill from AFTER entry.
- MqlTick seed[]; long begin=(long)MathMax((double)0,(double)(p.opened-300000));
- ResetLastError(); int ns=CopyTicksRange(_Symbol,seed,COPY_TICKS_ALL,(ulong)begin,(ulong)p.opened); int error=GetLastError();
+ // DEAL_TIME_MSC is server-calendar time; CopyTicksRange boundaries are UTC milliseconds.
+ // Convert each endpoint independently: historical offsets may differ across DST.
+ long openedMSC=(long)openedUTC*1000+p.opened%1000;
+ long closedMSC=(long)closedUTC*1000+p.closed%1000;
+ if(closedMSC<openedMSC) { r.quality="NEGATIVE_UTC_HOLDING_INTERVAL"; return false; }
+ // Seed only from at/before the UTC entry, never from after entry.
+ MqlTick seed[]; long begin=(long)MathMax((double)0,(double)(openedMSC-300000));
+ ResetLastError(); int ns=CopyTicksRange(_Symbol,seed,COPY_TICKS_ALL,(ulong)begin,(ulong)openedMSC); int error=GetLastError();
  if(ns<=0||error!=0) { r.quality="ENTRY_QUOTE_HISTORY_UNAVAILABLE error="+IntegerToString(error); return false; }
  MqlTick q; ZeroMemory(q);
  long prev=begin-1;
  for(int i=0;i<ns;i++) {
-  if(seed[i].time_msc<begin||seed[i].time_msc>p.opened||seed[i].time_msc<prev) { r.quality="INVALID_ENTRY_SEED_ORDER_OR_RANGE"; return false; }
+  if(seed[i].time_msc<begin||seed[i].time_msc>openedMSC||seed[i].time_msc<prev) { r.quality="INVALID_ENTRY_SEED_ORDER_OR_RANGE"; return false; }
   prev=seed[i].time_msc; q=seed[i];
  }
  if(q.time_msc<=0||!MathIsValidNumber(q.bid)||!MathIsValidNumber(q.ask)||q.bid<=0||q.ask<q.bid) { r.quality="NO_VALID_ASOF_ENTRY_QUOTE"; return false; }
  r.mfe=0; r.mae=0; Excursion(p.side,entry,q.bid,q.ask,r.mfe,r.mae);
  r.first=q.time_msc; r.last=q.time_msc; r.ticks=ns;
  // Bounded chunks avoid a huge tick array. This happens AFTER the test, never before an order.
- for(long a=p.opened;a<=p.closed;) {
-  long b=(long)MathMin((double)p.closed,(double)(a+299999)); MqlTick ticks[];
+ for(long a=openedMSC;a<=closedMSC;) {
+  long b=(long)MathMin((double)closedMSC,(double)(a+299999)); MqlTick ticks[];
   ResetLastError(); int n=CopyTicksRange(_Symbol,ticks,COPY_TICKS_ALL,(ulong)a,(ulong)b); error=GetLastError();
   if(n<0||error!=0) { r.quality="EXCURSION_HISTORY_UNAVAILABLE error="+IntegerToString(error); return false; }
   long previous=a-1;
@@ -886,10 +891,10 @@ bool ReplayExcursions(DPosition &p,double entry,DRow &r) {
    previous=ticks[i].time_msc;
    Excursion(p.side,entry,ticks[i].bid,ticks[i].ask,r.mfe,r.mae); r.ticks++; r.last=ticks[i].time_msc;
   }
-  if(b==p.closed) break;
+  if(b==closedMSC) break;
   a=b+1;
  }
- r.quality="OBSERVED_HISTORICAL_BID_ASK;MILLISECOND_BOUNDARIES;SOURCE_COMPLETENESS_NOT_CERTIFIED";
+ r.quality="OBSERVED_HISTORICAL_BID_ASK;UTC_QUERY_WINDOW;MILLISECOND_BOUNDARIES;SOURCE_COMPLETENESS_NOT_CERTIFIED";
  return true;
 }
 void DiagFinalize(int reason) {
@@ -917,7 +922,7 @@ void DiagFinalize(int reason) {
   DPosition p=diagPositions[i]; DRow r; ZeroMemory(r); r.event="POSITION_SUMMARY"; r.reason=p.closeReason; r.position=p.id; r.side=p.side; DSetupForPosition(p.id,r.setup);
   r.positionValues=true; r.positionNet=p.net; r.opened=p.opened; r.closed=p.closed; r.volume=p.volumeIn;
   r.duration=-1; datetime openUTC,closeUTC;
-  if(p.opened>0&&p.closed>=p.opened&&ServerUTC((datetime)(p.opened/1000),openUTC)&&ServerUTC((datetime)(p.closed/1000),closeUTC)&&closeUTC>=openUTC) r.duration=(double)(closeUTC-openUTC)+(double)(p.closed%1000-p.opened%1000)/1000.0;
+  if(p.opened>0&&p.closed>0&&ServerUTC((datetime)(p.opened/1000),openUTC)&&ServerUTC((datetime)(p.closed/1000),closeUTC)&&closeUTC>=openUTC) r.duration=(double)(closeUTC-openUTC)+(double)(p.closed%1000-p.opened%1000)/1000.0;
   r.entry=p.volumeIn>0?p.entrySum/p.volumeIn:0;
   if(r.entry>0&&p.side!=0) { r.sl=NormalizeDouble(r.entry-p.side*50*P,_Digits); r.tp=NormalizeDouble(r.entry+p.side*TP_POINTS*P,_Digits); }
   r.excursionValues=ReplayExcursions(p,r.entry,r); WriteD(r);
