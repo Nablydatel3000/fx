@@ -1,0 +1,34 @@
+Issue #1 diagnostic fix. Actual execution of extracted-code/mock and CSV checks only.
+MetaEditor compilation: NOT TESTED. MT5 backtest: NOT TESTED.
+Portable run: temporary clone without local untracked baseline/helpers.
+
+test_fixed.py
+PASS: 35 scenario groups on extracted production functions; mocked MT5/broker layer.
+PASS: published parent as comparison; 26 preserved functions; SL/TP/lot/spread/two-SL gate retained; 57-column diagnostic schema.
+PASS: diagnostics cannot toggle execution flags; historical excursions are only called after trading in OnTester.
+NOT RUN: MetaEditor MQL5 compilation, actual MT5 callbacks/backtest, broker costs/data/calendar authenticity or diagnostic timing equivalence.
+Fixed SHA256: f9acb944d7b51d27d74561163c4a03dd37185ae8f192cf9e1f47bbbec938348d
+
+test_daily_diagnostic_equivalence.py
+PASS: 208 differential cases on actual extracted old/new StopsToday; identical return and one HistorySelect per call; separate limit/history/map statuses. Mock history/calendar/formatting, NOT MT5.
+
+test_audit_accounting.py
+PASS: extracted DiagDeal/DiagFinalize; two sequential positions, out-of-order/repeated callbacks, late fee revision, final rebuild/no double count, idempotent finalization. MOCK MT5 history; NOT MQL5 compilation.
+
+test_diagnostics.py
+PASS: legacy financial snapshots, duplicate/incomplete rejection and missing-MFE handling remain checked.
+PASS: new 57-column window/extremum consistency, shifted window/future extremum/bad price rejected, as-of seed explicit. SYNTHETIC CSV, NOT MT5.
+
+Provided legacy real CSV SHA256=06a1024f5ba1dd0097181befb584af84f91f68589bf7287648afe007e77f6b87
+{
+  "positions": 360,
+  "own_trade_net": "-46.41000000",
+  "unallocated_cash": "0",
+  "balance_difference": "0E-8",
+  "balance_reconciled": true,
+  "mfe_positions": 360,
+  "missing_mfe": [],
+  "native_replay_windows_checked": 0,
+  "legacy_or_missing_replay_windows": 360,
+  "limitations": "Checks recorded window/quote consistency only, not actual extrema or tick completeness; legacy CSV windows unverified. No calendar authenticity or MT5 equity drawdown proof."
+}

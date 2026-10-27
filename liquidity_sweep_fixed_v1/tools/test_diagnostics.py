@@ -14,9 +14,9 @@ summary=row('POSITION_SUMMARY',position_id='10',position_net='-.61',duration_sec
 recon=row('ACCOUNT_RECONCILIATION',reason='initial_balance=1000;final_balance=999.39;own_trade_net=-.61;unallocated_cash=0;balance_change=-.61')
 with TemporaryDirectory() as t:
  p=Path(t)/'test.csv'
- def write(rows):
+ def write(rows,extended=False):
   with p.open('w',newline='') as f:
-   w=csv.DictWriter(f,fieldnames=header);w.writeheader();w.writerows(rows)
+   w=csv.DictWriter(f,fieldnames=header if extended else header[:40],extrasaction='ignore');w.writeheader();w.writerows(rows)
  # Provisional callback cost differs; final authoritative snapshot must win, without double counting.
  provisional=dict(entry);provisional.update(event='DEAL',commission='0',fee='0',deal_net='0')
  rows=[provisional,entry,exit,summary,recon,row('POSTPROCESS_COMPLETE'),row('RUN_END')]
@@ -31,4 +31,22 @@ with TemporaryDirectory() as t:
  else:raise AssertionError('incomplete run accepted')
  blank=dict(summary);blank.update(mfe_points='',mae_points_positive='',excursion_quality='HISTORY_UNAVAILABLE')
  write([entry,exit,blank,recon,row('POSTPROCESS_COMPLETE'),row('RUN_END')]);assert check(p)['mfe_positions']==0
-print('PASS: synthetic final-fee revision/no double count, net reconciliation, duplicate/incomplete rejection, missing MFE remains missing.')
+
+ # New-schema consistency; all prices below are synthetic test fixtures, not broker history.
+ extended_summary=dict(summary);extended_summary.update(side='BUY',entry_price='1.10000',
+  replay_time_basis='SERVER_NATIVE_DEAL_TIME_MSC',replay_phase='COMPLETE',replay_from_msc='8000000',replay_to_msc='8060000',
+  seed_from_msc='7700000',seed_to_msc='8000000',seed_tick_msc='8000000',first_tick_msc='8000000',last_tick_msc='8060000',
+  mfe_tick_msc='8010000',mfe_bid='1.10005',mfe_ask='1.10015',mfe_origin='IN_WINDOW_TICK',
+  mae_tick_msc='8050000',mae_bid='1.09950',mae_ask='1.09960',mae_origin='IN_WINDOW_TICK',
+  entry_deal_time_msc='8000000',exit_deal_time_msc='8060000')
+ def extended_rows(x):return [entry,exit,x,recon,row('POSTPROCESS_COMPLETE'),row('RUN_END')]
+ write(extended_rows(extended_summary),True);assert check(p)['native_replay_windows_checked']==1
+ for changes in [{'replay_from_msc':'800000'}, {'mfe_tick_msc':'8060001'}, {'mae_bid':'1.09940'}]:
+  broken=dict(extended_summary);broken.update(changes);write(extended_rows(broken),True)
+  try:check(p)
+  except ValueError:pass
+  else:raise AssertionError('bad replay evidence accepted')
+ seeded=dict(extended_summary);seeded.update(seed_tick_msc='7999000',first_tick_msc='7999000',mfe_tick_msc='7999000',mfe_origin='SEED_ASOF_ENTRY')
+ write(extended_rows(seeded),True);assert check(p)['native_replay_windows_checked']==1
+print('PASS: legacy financial snapshots, duplicate/incomplete rejection and missing-MFE handling remain checked.')
+print('PASS: new 57-column window/extremum consistency, shifted window/future extremum/bad price rejected, as-of seed explicit. SYNTHETIC CSV, NOT MT5.')

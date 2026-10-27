@@ -52,6 +52,7 @@ MqlTick quote;std::vector<MqlTick> historyTicks;
 std::vector<string> logLines;
 struct MockDeal{unsigned long order;int entry;double volume;};std::vector<MockDeal> deals;
 void Log(string x){logLines.push_back(x);}
+string DailyRejectReason(bool){return "MOCK_DAILY_DIAGNOSTIC_ONLY";}
 void DiagFlight(string,string,Flight&){}void DiagTrade(string,string,Setup&,MqlTradeResult&,double,double,double,unsigned long){}
 void SaveDLink(unsigned long,Setup&,double,double,double){}
 void DSetupForPosition(unsigned long,Setup&){}
@@ -159,24 +160,35 @@ int main(){int groups=0;
  double beforeMfe=row.mfe,beforeMae=row.mae;historyTicks.push_back(tq(5000,1.20000,1.20010));DRow after;assert(ReplayExcursions(p,1.10000,after));assert(row.mfe==beforeMfe&&after.mfe==beforeMfe&&after.mae==beforeMae);groups++;
  p.side=-1;historyTicks={tq(900,1.10000,1.10010),tq(2000,1.09940,1.09950),tq(3000,1.10020,1.10030),tq(4000,1.10000,1.10010)};DRow sell;
  assert(ReplayExcursions(p,1.10000,sell));assert(std::abs(sell.mfe-50)<1e-7&&std::abs(sell.mae-30)<1e-7);groups++;
- // UTC contract regression: server deal labels +2/+3h must query the same UTC ticks.
+ // Native-clock regression: offsets must NEVER shift tick queries by 2/3h.
  for(int off:{7200,10800}) {
   reset();offsets={{0,4102444800L,off}};
-  p.side=1;p.entries=p.exits=1;p.volumeIn=p.volumeOut=.01;
-  p.opened=(1000L+off)*1000+123;p.closed=(1003L+off)*1000+456;
-  historyTicks={tq(1000123,1.10000,1.10010),tq(1001000,1.10050,1.10060),tq(1002000,1.09970,1.09980),tq(1003456,1.10020,1.10030),tq((1002L+off)*1000,1.2,1.21)};
-  DRow shifted;assert(ReplayExcursions(p,1.1,shifted));
-  assert(std::abs(shifted.mfe-50)<1e-7&&std::abs(shifted.mae-30)<1e-7);
-  assert(shifted.first==1000123&&shifted.last==1003456);
+  long start=(1000L+off)*1000+123,end=(1003L+off)*1000+456;
+  p.side=1;p.entries=p.exits=1;p.volumeIn=p.volumeOut=.01;p.opened=start;p.closed=end;
+  historyTicks={tq(1000123,1.2,1.21),tq(1001000,1.21,1.22),tq(start,1.1,1.1001),tq(start+1000,1.1005,1.1006),tq(start+2000,1.0997,1.0998),tq(end,1.1002,1.1003),tq(end+1,1.3,1.31)};
+  DRow native;assert(ReplayExcursions(p,1.1,native));
+  assert(std::abs(native.mfe-50)<1e-7&&std::abs(native.mae-30)<1e-7);
+  assert(native.replayFrom==start&&native.replayTo==end&&native.first==start&&native.last==end);
+  assert(native.mfeTick==start+1000&&native.maeTick==start+2000&&!native.mfeSeed);
  }groups++;
- // Offset changes between endpoints: convert both, retain fractional milliseconds.
+ // Cross-clock/gapped calendars cannot certify a single native interval.
  reset();offsets={{0,2000,7200},{2000,4102444800L,10800}};
  p.opened=(1999L+7200)*1000+123;p.closed=(2001L+10800)*1000+456;
- historyTicks={tq(1999123,1.1,1.1001),tq(2000000,1.1005,1.1006),tq(2001456,1.0997,1.0998)};
- DRow transition;assert(ReplayExcursions(p,1.1,transition));assert(transition.last==2001456);groups++;
- // Overlapping server labels at a backward change cannot be uniquely inverted.
+ DRow transition;assert(!ReplayExcursions(p,1.1,transition));groups++;
  reset();offsets={{0,2000,10800},{2000,4102444800L,7200}};
  p.opened=10000000;p.closed=10001000;DRow ambiguous;assert(!ReplayExcursions(p,1.1,ambiguous));groups++;
- historyReady=false;DRow unavailable;assert(!ReplayExcursions(p,1.1,unavailable));groups++;
+ // Preserve an as-of seed but expose its real timestamp and provenance.
+ reset();p.side=1;p.opened=10000;p.closed=13000;
+ historyTicks={tq(9000,1.101,1.1011),tq(11000,1.1002,1.1003),tq(13000,1.1,1.1001)};
+ DRow seeded;assert(ReplayExcursions(p,1.1,seeded));assert(seeded.mfeSeed&&seeded.mfeTick==9000&&seeded.seedTick==9000);groups++;
+ // Chunk boundaries, equal-time ties and the last millisecond are deterministic.
+ reset();p.opened=10000;p.closed=610001;
+ historyTicks={tq(10000,1.1,1.1001),tq(309999,1.1005,1.1006),tq(310000,1.1005,1.1006),tq(610001,1.099,1.0991),tq(610002,1.3,1.31)};
+ DRow chunks;assert(ReplayExcursions(p,1.1,chunks));assert(chunks.mfeTick==309999&&chunks.maeTick==610001&&chunks.last==610001);groups++;
+ reset();p.opened=3000;p.closed=2000;DRow reversed;assert(!ReplayExcursions(p,1.1,reversed));groups++;
+ reset();p.opened=1000;p.closed=4000;historyTicks={tq(1000,1.1,1.1001),tq(3000,1.101,1.1011),tq(2000,1.102,1.1021)};
+ DRow unordered;assert(!ReplayExcursions(p,1.1,unordered));groups++;
+ reset();p.opened=7201000;p.closed=7204000;offsets={{0,2,7200},{3,4102444800L,7200}};DRow calendarGap;assert(!ReplayExcursions(p,1.1,calendarGap));groups++;
+ reset();p.opened=1000;p.closed=4000;historyReady=false;DRow unavailable;assert(!ReplayExcursions(p,1.1,unavailable));groups++;
  std::cout<<"PASS: "<<groups<<" scenario groups on extracted production functions; mocked MT5/broker layer.\n";
 }

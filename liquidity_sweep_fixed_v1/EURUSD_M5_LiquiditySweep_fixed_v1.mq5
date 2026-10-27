@@ -1,5 +1,5 @@
 #property copyright "EURUSD M5 Liquidity Sweep EA"
-#property version "1.001"
+#property version "1.002"
 #property strict
 #property tester_file "LiquiditySweep\\server_offsets.csv"
 #property tester_file "LiquiditySweep\\news.csv"
@@ -36,6 +36,9 @@ struct PDWindow { datetime day,a,b; };
 struct Flight { bool active,delayed,partial; ulong order,request_id,position; int side; datetime sent; long sent_msc; double volume; Setup setup; };
 struct OrderState { bool found,active; ENUM_ORDER_STATE state; double initial,remaining; };
 struct DLink { ulong order,position; Setup setup; double entry,sl,tp; };
+enum DailyStatus { DAILY_OK=0, DAILY_TWO_SL_LIMIT=1, DAILY_HISTORY_SELECT_FAILED=2, DAILY_SL_TIME_UTC_UNMAPPED=3 };
+struct DailyDiagnostic { DailyStatus status; int count,error; bool complete; ulong problemDeal; datetime dayStart,historyFrom,historyTo; };
+DailyDiagnostic lastDailyCheck;
 struct DPosition { ulong id; int side,entries,exits; long opened,closed; double volumeIn,volumeOut,entrySum,net; string closeReason; };
 PDWindow pdWindows[];
 Flight entryFlight,closeFlight;
@@ -263,23 +266,43 @@ void ForceClose(string reason) {
 }
 int StopsToday(datetime utc) {
  datetime start=LondonMidUTC(Day(utc+LondonOffset(utc)));
- // HistorySelect takes SERVER time. Broad selection, then exact UTC filtering.
+ // Same decision/selection as before; record the reason from THIS query, never query twice.
+ ZeroMemory(lastDailyCheck); lastDailyCheck.dayStart=start;
  datetime historyNow=FreshServerTime();
- if(!HistorySelect(historyNow-7*86400,historyNow)) return 2;
+ lastDailyCheck.historyFrom=historyNow-7*86400; lastDailyCheck.historyTo=historyNow;
+ ResetLastError();
+ if(!HistorySelect(historyNow-7*86400,historyNow)) {
+  lastDailyCheck.error=GetLastError(); lastDailyCheck.status=DAILY_HISTORY_SELECT_FAILED; return 2;
+ }
  ulong ids[]; int count=0;
  for(int i=0;i<HistoryDealsTotal();i++) {
   ulong d=HistoryDealGetTicket(i); if(d==0) continue;
   if(HistoryDealGetString(d,DEAL_SYMBOL)!=_Symbol || (ulong)HistoryDealGetInteger(d,DEAL_MAGIC)!=InpMagic) continue;
   long e=HistoryDealGetInteger(d,DEAL_ENTRY);
   if((e!=DEAL_ENTRY_OUT && e!=DEAL_ENTRY_OUT_BY)||HistoryDealGetInteger(d,DEAL_REASON)!=DEAL_REASON_SL) continue;
-  datetime t; if(!ServerUTC((datetime)HistoryDealGetInteger(d,DEAL_TIME),t)) return 2;
+  datetime t; if(!ServerUTC((datetime)HistoryDealGetInteger(d,DEAL_TIME),t)) {
+   lastDailyCheck.status=DAILY_SL_TIME_UTC_UNMAPPED; lastDailyCheck.problemDeal=d; lastDailyCheck.count=count; return 2;
+  }
   if(t<start || t>utc) continue;
   ulong id=(ulong)HistoryDealGetInteger(d,DEAL_POSITION_ID); bool seen=false;
   for(int j=0;j<count;j++) if(ids[j]==id) seen=true;
   if(!seen) { ArrayResize(ids,count+1); ids[count++]=id; }
  }
+ lastDailyCheck.count=count; lastDailyCheck.complete=true;
+ lastDailyCheck.status=count>=2?DAILY_TWO_SL_LIMIT:DAILY_OK;
  return count;
 }
+string DailyRejectReason(bool finalCheck) {
+ string code="DAILY_DIAGNOSTIC_STATUS_UNEXPECTED";
+ if(lastDailyCheck.status==DAILY_TWO_SL_LIMIT) code="DAILY_TWO_SL_LIMIT";
+ else if(lastDailyCheck.status==DAILY_HISTORY_SELECT_FAILED) code="HISTORY_SELECT_FAILED";
+ else if(lastDailyCheck.status==DAILY_SL_TIME_UTC_UNMAPPED) code="SL_DEAL_TIME_UTC_UNMAPPED";
+ return (finalCheck?"Reject: FINAL_":"Reject: ")+code+
+  StringFormat(";sl_count=%d;count_complete=%d;GetLastError=%d;problem_deal=%I64u;day_start_utc=%s;history_from_server=%s;history_to_server=%s",
+   lastDailyCheck.count,(int)lastDailyCheck.complete,lastDailyCheck.error,lastDailyCheck.problemDeal,
+   TimeToString(lastDailyCheck.dayStart,TIME_DATE|TIME_SECONDS),TimeToString(lastDailyCheck.historyFrom,TIME_DATE|TIME_SECONDS),TimeToString(lastDailyCheck.historyTo,TIME_DATE|TIME_SECONDS));
+}
+
 bool Used(string id) {
  for(int i=0;i<ArraySize(used);i++) if(used[i]==id) return true;
  return !Testing() && GlobalVariableCheck(prefix+id);
@@ -590,7 +613,7 @@ void Enter(Setup &s,datetime utc) {
  MqlTick q; if(!SymbolInfoTick(_Symbol,q)||q.bid<=0||q.ask<q.bid) { Log("Reject: invalid entry quote"); return; }
  datetime server=FreshServerTime();
  if(!CurrentTemporalGate(s,server,utc)) return;
- if(StopsToday(utc)>=2) { Log("Reject: daily two-SL limit/history unavailable"); return; }
+ if(StopsToday(utc)>=2) { Log(DailyRejectReason(false)); return; }
  double spread=q.ask-q.bid;
  if(spread<0||spread>14*P+1e-10) { Log("Reject: spread above 14 points"); return; }
  double entry=s.side==1?q.ask:q.bid,sl,tp;
@@ -604,7 +627,7 @@ void Enter(Setup &s,datetime utc) {
  if(!SymbolInfoTick(_Symbol,finalQuote)||finalQuote.time_msc!=q.time_msc||finalQuote.bid!=q.bid||finalQuote.ask!=q.ask) { Log("Reject: QUOTE_CHANGED_DURING_PREFLIGHT"); return; }
  server=FreshServerTime();
  if(!CurrentTemporalGate(s,server,utc)) return;
- if(StopsToday(utc)>=2) { Log("Reject: FINAL_DAILY_TWO_SL_LIMIT_OR_HISTORY_UNAVAILABLE"); return; }
+ if(StopsToday(utc)>=2) { Log(DailyRejectReason(true)); return; }
  MqlTick dispatchQuote;
  if(!SymbolInfoTick(_Symbol,dispatchQuote)||dispatchQuote.time_msc!=q.time_msc||dispatchQuote.bid!=q.bid||dispatchQuote.ask!=q.ask) { Log("Reject: QUOTE_CHANGED_DURING_FINAL_HISTORY_CHECK"); return; }
  server=FreshServerTime();
@@ -724,6 +747,9 @@ struct DRow {
  ulong order,deal,position;
  double entry,sl,tp,volume,profit,commission,swap,fee,positionNet,duration,mfe,mae;
  long opened,closed,ticks,first,last;
+ long replayFrom,replayTo,seedFrom,seedTo,seedTick,mfeTick,maeTick;
+ double mfeBid,mfeAsk,maeBid,maeAsk;
+ string replayBasis,replayPhase; bool mfeSeed,maeSeed;
  uint retcode;
  bool dealValues,positionValues,excursionValues;
  int side;
@@ -769,6 +795,18 @@ void WriteD(DRow &r) {
  DCell(line,r.ticks>0?StringFormat("%I64d",r.ticks):""); DCell(line,r.first>0?StringFormat("%I64d",r.first):""); DCell(line,r.last>0?StringFormat("%I64d",r.last):"");
  DCell(line,r.retcode>0?IntegerToString((int)r.retcode):"");
  DCell(line,"Independent/Fast/Basic;SL50;TP100;lot0.01");
+ DCell(line,r.replayBasis);
+ DCell(line,r.replayFrom>0?StringFormat("%I64d",r.replayFrom):""); DCell(line,r.replayTo>0?StringFormat("%I64d",r.replayTo):"");
+ DCell(line,r.seedTo>0?StringFormat("%I64d",r.seedFrom):""); DCell(line,r.seedTo>0?StringFormat("%I64d",r.seedTo):"");
+ DCell(line,r.seedTick>0?StringFormat("%I64d",r.seedTick):"");
+ DCell(line,r.excursionValues&&r.mfeTick>0?StringFormat("%I64d",r.mfeTick):"");
+ DCell(line,r.excursionValues&&r.mfeTick>0?DN(r.mfeBid,_Digits):""); DCell(line,r.excursionValues&&r.mfeTick>0?DN(r.mfeAsk,_Digits):"");
+ DCell(line,r.excursionValues?(r.mfeTick>0?(r.mfeSeed?"SEED_ASOF_ENTRY":"IN_WINDOW_TICK"):"NO_POSITIVE_MOVE"):"");
+ DCell(line,r.excursionValues&&r.maeTick>0?StringFormat("%I64d",r.maeTick):"");
+ DCell(line,r.excursionValues&&r.maeTick>0?DN(r.maeBid,_Digits):""); DCell(line,r.excursionValues&&r.maeTick>0?DN(r.maeAsk,_Digits):"");
+ DCell(line,r.excursionValues?(r.maeTick>0?(r.maeSeed?"SEED_ASOF_ENTRY":"IN_WINDOW_TICK"):"NO_ADVERSE_MOVE"):"");
+ DCell(line,r.opened>0?StringFormat("%I64d",r.opened):""); DCell(line,r.closed>0?StringFormat("%I64d",r.closed):"");
+ DCell(line,r.replayPhase);
  DQueue(line);
 }
 void DiagLog(string event,string reason) {
@@ -787,7 +825,7 @@ void DiagOpen() {
  if(FileIsExist(diagPath)) { DiagError("filename collision"); return; }
  ResetLastError(); diagFile=FileOpen(diagPath,FILE_WRITE|FILE_TXT|FILE_ANSI|FILE_SHARE_READ,',',CP_UTF8);
  if(diagFile==INVALID_HANDLE) { DiagError("FileOpen error="+IntegerToString(GetLastError())); return; }
- DQueue("run_id,event,reason,event_server,event_utc,signal_bar_server,entry_time_server,exit_time_server,side,level_type,level_id,level_price,second_level_type,second_level_id,second_level_price,order_id,deal_id,position_id,entry_price,sl,tp,bid,ask,spread_points,volume,profit,commission,swap,fee,deal_net,position_net,duration_seconds,mfe_points,mae_points_positive,excursion_quality,ticks_read,first_tick_msc,last_tick_msc,retcode,profile");
+ DQueue("run_id,event,reason,event_server,event_utc,signal_bar_server,entry_time_server,exit_time_server,side,level_type,level_id,level_price,second_level_type,second_level_id,second_level_price,order_id,deal_id,position_id,entry_price,sl,tp,bid,ask,spread_points,volume,profit,commission,swap,fee,deal_net,position_net,duration_seconds,mfe_points,mae_points_positive,excursion_quality,ticks_read,first_tick_msc,last_tick_msc,retcode,profile,replay_time_basis,replay_from_msc,replay_to_msc,seed_from_msc,seed_to_msc,seed_tick_msc,mfe_tick_msc,mfe_bid,mfe_ask,mfe_origin,mae_tick_msc,mae_bid,mae_ask,mae_origin,entry_deal_time_msc,exit_deal_time_msc,replay_phase");
  Print("LS fixed v1 | diagnostic CSV relative to local tester agent MQL5\\Files: ",diagPath,"; data path=",TerminalInfoString(TERMINAL_DATA_PATH));
 }
 void DiagFlush() {
@@ -858,45 +896,66 @@ void Excursion(int side,double entry,double bid,double ask,double &mfe,double &m
  double value=(side==1?bid-entry:entry-ask)/P;
  mfe=MathMax(mfe,value); mae=MathMax(mae,-value);
 }
+// A native-clock interval crossing a calendar gap/change cannot be replayed safely as one range.
+bool ReplayCalendarStable(datetime a,datetime b,int seconds) {
+ datetime cursor=a;
+ for(int i=0;i<ArraySize(offsets);i++) {
+  if(offsets[i].b<=cursor) continue;
+  if(offsets[i].a>cursor||offsets[i].seconds!=seconds) return false;
+  if(offsets[i].b>b) return true;
+  cursor=offsets[i].b;
+ }
+ return false;
+}
+void TrackReplayExcursion(int side,double entry,MqlTick &q,bool seed,DRow &r) {
+ double value=(side==1?q.bid-entry:entry-q.ask)/P;
+ if(value>r.mfe) { r.mfeTick=q.time_msc; r.mfeBid=q.bid; r.mfeAsk=q.ask; r.mfeSeed=seed&&q.time_msc<r.replayFrom; }
+ if(-value>r.mae) { r.maeTick=q.time_msc; r.maeBid=q.bid; r.maeAsk=q.ask; r.maeSeed=seed&&q.time_msc<r.replayFrom; }
+ Excursion(side,entry,q.bid,q.ask,r.mfe,r.mae);
+}
 bool ReplayExcursions(DPosition &p,double entry,DRow &r) {
- if(p.entries!=1||p.exits<1||p.opened<=0||p.closed<=0||MathAbs(p.volumeIn-p.volumeOut)>1e-8) { r.quality="INCOMPLETE_OR_MULTIPLE_ENTRY_POSITION"; return false; }
+ r.replayBasis="SERVER_NATIVE_DEAL_TIME_MSC"; r.replayPhase="WINDOW_VALIDATION"; r.replayFrom=p.opened; r.replayTo=p.closed;
+ if(p.entries!=1||p.exits<1||p.opened<=0||p.closed<p.opened||MathAbs(p.volumeIn-p.volumeOut)>1e-8||
+    (p.side!=1&&p.side!=-1)||!MathIsValidNumber(entry)||entry<=0) { r.quality="INCOMPLETE_POSITION_OR_INVALID_NATIVE_WINDOW"; return false; }
  datetime openedUTC,closedUTC;
  if(!ServerUTC((datetime)(p.opened/1000),openedUTC)||!ServerUTC((datetime)(p.closed/1000),closedUTC)||closedUTC<openedUTC) { r.quality="ENTRY_EXIT_TIME_UNMAPPED_OR_AMBIGUOUS"; return false; }
- // DEAL_TIME_MSC is server-calendar time; CopyTicksRange boundaries are UTC milliseconds.
- // Convert each endpoint independently: historical offsets may differ across DST.
- long openedMSC=(long)openedUTC*1000+p.opened%1000;
- long closedMSC=(long)closedUTC*1000+p.closed%1000;
- if(closedMSC<openedMSC) { r.quality="NEGATIVE_UTC_HOLDING_INTERVAL"; return false; }
- // Seed only from at/before the UTC entry, never from after entry.
- MqlTick seed[]; long begin=(long)MathMax((double)0,(double)(openedMSC-300000));
- ResetLastError(); int ns=CopyTicksRange(_Symbol,seed,COPY_TICKS_ALL,(ulong)begin,(ulong)openedMSC); int error=GetLastError();
- if(ns<=0||error!=0) { r.quality="ENTRY_QUOTE_HISTORY_UNAVAILABLE error="+IntegerToString(error); return false; }
- MqlTick q; ZeroMemory(q);
- long prev=begin-1;
+ int seconds=(int)((datetime)(p.opened/1000)-openedUTC);
+ if(!ReplayCalendarStable(openedUTC,closedUTC,seconds)) { r.quality="REPLAY_CLOCK_CHANGE_OR_CALENDAR_GAP_UNVERIFIED"; return false; }
+ // FxPro run evidence: CopyTicksRange uses the SAME native labels as DEAL/bar times.
+ // UTC is checked above only for calendar ambiguity. Do NOT subtract the offset in tick queries.
+ long openedMSC=p.opened,closedMSC=p.closed;
+ r.seedFrom=(long)MathMax((double)0,(double)(openedMSC-300000)); r.seedTo=openedMSC;
+ MqlTick seed[]; r.replayPhase="SEED_REQUESTED";
+ ResetLastError(); int ns=CopyTicksRange(_Symbol,seed,COPY_TICKS_ALL,(ulong)r.seedFrom,(ulong)r.seedTo); int error=GetLastError();
+ if(ns<=0||ns>ArraySize(seed)||error!=0) { r.quality="ENTRY_QUOTE_HISTORY_UNAVAILABLE error="+IntegerToString(error); return false; }
+ MqlTick q; ZeroMemory(q); long prev=r.seedFrom-1;
  for(int i=0;i<ns;i++) {
-  if(seed[i].time_msc<begin||seed[i].time_msc>openedMSC||seed[i].time_msc<prev) { r.quality="INVALID_ENTRY_SEED_ORDER_OR_RANGE"; return false; }
+  if(seed[i].time_msc<r.seedFrom||seed[i].time_msc>openedMSC||seed[i].time_msc<prev||seed[i].time!=(datetime)(seed[i].time_msc/1000)) { r.quality="INVALID_ENTRY_SEED_ORDER_OR_RANGE"; return false; }
   prev=seed[i].time_msc; q=seed[i];
  }
  if(q.time_msc<=0||!MathIsValidNumber(q.bid)||!MathIsValidNumber(q.ask)||q.bid<=0||q.ask<q.bid) { r.quality="NO_VALID_ASOF_ENTRY_QUOTE"; return false; }
- r.mfe=0; r.mae=0; Excursion(p.side,entry,q.bid,q.ask,r.mfe,r.mae);
+ r.mfe=0; r.mae=0; r.mfeTick=0; r.maeTick=0; r.mfeSeed=false; r.maeSeed=false;
+ r.seedTick=q.time_msc; TrackReplayExcursion(p.side,entry,q,true,r);
  r.first=q.time_msc; r.last=q.time_msc; r.ticks=ns;
- // Bounded chunks avoid a huge tick array. This happens AFTER the test, never before an order.
  for(long a=openedMSC;a<=closedMSC;) {
   long b=(long)MathMin((double)closedMSC,(double)(a+299999)); MqlTick ticks[];
+  r.replayPhase="MAIN_REQUESTED";
   ResetLastError(); int n=CopyTicksRange(_Symbol,ticks,COPY_TICKS_ALL,(ulong)a,(ulong)b); error=GetLastError();
-  if(n<0||error!=0) { r.quality="EXCURSION_HISTORY_UNAVAILABLE error="+IntegerToString(error); return false; }
+  if(n<0||n>ArraySize(ticks)||error!=0) { r.quality="EXCURSION_HISTORY_UNAVAILABLE error="+IntegerToString(error); return false; }
   long previous=a-1;
   for(int i=0;i<n;i++) {
-   if(ticks[i].time_msc<a||ticks[i].time_msc>b||ticks[i].time_msc<previous||!MathIsValidNumber(ticks[i].bid)||!MathIsValidNumber(ticks[i].ask)||ticks[i].bid<=0||ticks[i].ask<ticks[i].bid) { r.quality="INVALID_EXCURSION_TICKS"; return false; }
+   if(ticks[i].time_msc<a||ticks[i].time_msc>b||ticks[i].time_msc<previous||ticks[i].time!=(datetime)(ticks[i].time_msc/1000)||!MathIsValidNumber(ticks[i].bid)||!MathIsValidNumber(ticks[i].ask)||ticks[i].bid<=0||ticks[i].ask<ticks[i].bid) { r.quality="INVALID_EXCURSION_TICKS"; return false; }
    previous=ticks[i].time_msc;
-   Excursion(p.side,entry,ticks[i].bid,ticks[i].ask,r.mfe,r.mae); r.ticks++; r.last=ticks[i].time_msc;
+   TrackReplayExcursion(p.side,entry,ticks[i],false,r); r.ticks++; r.last=ticks[i].time_msc;
   }
   if(b==closedMSC) break;
   a=b+1;
  }
- r.quality="OBSERVED_HISTORICAL_BID_ASK;UTC_QUERY_WINDOW;MILLISECOND_BOUNDARIES;SOURCE_COMPLETENESS_NOT_CERTIFIED";
+ r.replayPhase="COMPLETE";
+ r.quality="OBSERVED_HISTORICAL_BID_ASK;SERVER_NATIVE_QUERY_WINDOW;MILLISECOND_BOUNDARIES;SOURCE_COMPLETENESS_NOT_CERTIFIED";
  return true;
 }
+
 void DiagFinalize(int reason) {
  if(diagPostprocessed) return;
  if(!HistorySelect(0,FreshServerTime())) { DiagLog("DIAGNOSTIC_ERROR","FINAL_HISTORY_UNAVAILABLE"); return; }
