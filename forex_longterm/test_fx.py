@@ -554,7 +554,9 @@ class Tests(unittest.TestCase):
         from fxpro_audit import check_control, diagnostics
 
         with tempfile.TemporaryDirectory() as h:
-            rows = [bar(i - 630, i // 30 * 10 if i < 600 else 150, s=14) for i in range(631)]
+            rows = [
+                bar(i - 630, i // 30 * 10 if i < 600 else 150, s=14) for i in range(631)
+            ]
             rows.append(bar(3, 150, s=101))
             control = check_control(rows, Path(h))
             self.assertEqual(control["flagged_position_minutes"], 1)
@@ -568,3 +570,31 @@ class Tests(unittest.TestCase):
             info = diagnostics(bars, Path(h))
             self.assertEqual(info["friday_last_bar_new_york"], {"16:59": 1})
             self.assertEqual(info["gaps"]["minutes"], 2880)
+
+    def test_execution_audit_b_once(self):
+        from execution_audit import verify, P as control
+
+        rows = [bar(0, h=150, c=120), bar(120, 100), bar(121, 60), bar(570, 60)]
+        (trade,) = fast(rows, [(0, 1)], control, R)
+        self.assertEqual(
+            (trade.reason, trade.end, trade.pnl), ("calendar", T + 570, 60)
+        )
+        result = verify(rows, 0, trade, R)
+        self.assertEqual(result["b_check"][1:], [100, 50])
+        with self.assertRaises(ValueError):
+            verify(rows, 0, trade._replace(changes=()), R)
+        rows = [bar(0, h=100, c=70), bar(120, 60), bar(121, 120)]
+        (trade,) = fast(rows, [(0, 1)], control, R)
+        self.assertEqual((trade.reason, trade.pnl), ("B", 60))
+        self.assertEqual(verify(rows, 0, trade, R)["b_check"][2], 0)
+
+    def test_execution_missing_minute(self):
+        from execution_audit import gap_analysis
+
+        rows = [bar(i - 630, i // 30 * 10 if i < 600 else 150) for i in range(631)]
+        del rows[4]
+        report, extra = gap_analysis(rows)
+        self.assertEqual(report["gaps"]["minutes"], 1)
+        self.assertEqual(extra, [(629, 1)])
+        del rows[28]  # missing first M30 close, diagnostic must refuse it
+        self.assertFalse(gap_analysis(rows)[1])
