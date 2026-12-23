@@ -4,7 +4,7 @@ from market import Config, Cost, rules, stamp, signals
 from engines import fast, reference
 from analysis_fx import evaluate
 
-VERSION = "1.0"
+VERSION = "1.0.1"
 SEED = 1234
 BASE = Cost()
 FIELDS = dict(
@@ -41,10 +41,56 @@ def configs():
             yield Config(**v)
 
 
-def expanded():
-    for p in configs():
-        yield p
-        yield replace(p, k=p.k + 5, sl=p.sl + 10)
+# Refinement changes one coordinate at a time. Sessions, exits and masks stay fixed.
+def refinements(p, scale):
+    for name, lower, upper, stride in (
+        ("k", 10, 150, scale),
+        ("sl", 100, 300, 2 * scale if scale > 1 else 1),
+        ("n", 5, 40, max(1, scale // 5)),
+    ):
+        for direction in (-1, 1):
+            v = getattr(p, name) + direction * stride
+            if lower <= v <= upper:
+                yield replace(p, **{name: v})
+
+
+def train_rank(metrics):
+    # Net profit never outranks consistency or drawdown.
+    return (metrics["positive"], -metrics["equity"]["dd"], min(3, metrics["pf"]))
+
+
+def discover(probe, seeds=None):
+    """Probe returns only development metrics. One incumbent per family and TF."""
+    current = {}
+
+    def consider(p, generation, parent):
+        metrics = probe(p, generation, parent)
+        if failed(metrics):
+            return False
+        key = (p.family, p.tf)
+        rank = train_rank(metrics)
+        if key in current and rank <= current[key][0]:
+            return False
+        current[key] = (rank, p)
+        return True
+
+    for p in (configs() if seeds is None else seeds):
+        consider(p, 0, None)
+    generation = 0
+    for scale in (10, 5, 2, 1):
+        active = sorted(current)
+        while active:
+            generation += 1
+            improved = []
+            for key in active:
+                parent = current[key][1]
+                changed = False
+                for p in refinements(parent, scale):
+                    if consider(p, generation, ident(parent)):
+                        changed = True
+                if changed:
+                    improved.append(key)
+            active = improved
 
 
 def ident(p):
@@ -114,7 +160,7 @@ def adjacent(p):
         )
 
 
-def screen(b, period, p, trials, cut=20):
+def screen(b, period, p, trials, cut=20, trained=None):
     result = dict(
         config=asdict(p), id=ident(p), stage=1, score=None, reason=[], tests=0
     )
@@ -123,7 +169,9 @@ def screen(b, period, p, trials, cut=20):
         result["tests"] += 1
         return evaluate(b, q, cost, *period(i, j), **options)
 
-    train = result["train"] = run(0, 12)
+    if trained is not None:
+        result["tests"] = 1
+    train = result["train"] = run(0, 12) if trained is None else trained
     result["stage"] = 2
     result["reason"] = failed(train)
     if result["reason"]:

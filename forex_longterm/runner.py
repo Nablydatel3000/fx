@@ -4,8 +4,21 @@ from pathlib import Path
 from datetime import datetime, timezone
 from email.message import EmailMessage
 from market import load, digest, Series
+from fxpro_audit import EXPECTED
 import json, hashlib
-from research import VERSION, expanded, ident, screen, calendar_split, compare, Config
+from dataclasses import asdict
+from analysis_fx import evaluate
+from research import (
+    BASE,
+    VERSION,
+    discover,
+    failed,
+    ident,
+    screen,
+    calendar_split,
+    compare,
+    Config,
+)
 
 STOP = False
 ROOT = Path(__file__).resolve().parent
@@ -112,7 +125,9 @@ def report(db, home, started):
             data["unique"] += 1
             for i in range(1, stage + 1):
                 data["stages"][i] += 1
-            if stage < 7:
+            if stage == 2 and not row["reason"]:
+                data["awaiting_validation"] = data.get("awaiting_validation", 0) + 1
+            elif stage < 7:
                 data["excluded"] += 1
                 for reason in row["reason"]:
                     k = str(reason)
@@ -184,6 +199,108 @@ class CheckedSeries(Series):
         return super().__getitem__(i)
 
 
+def pipeline(db, b, period, cut, tick, seeds=None):
+    """Commit each training observation. Replay cached train-only decisions on restart."""
+    db.execute(
+        """create table if not exists development(
+        seq integer primary key, id text unique not null, metrics text not null, eligible integer not null)"""
+    )
+    meta = dict(db.execute("select * from meta"))
+    count = db.execute("select count(*) from development").fetchone()[0]
+    windows, months = period(0, 12)
+
+    def probe(p, generation, parent):
+        nonlocal count
+        tick()
+        key = ident(p)
+        cached = db.execute(
+            "select metrics from development where id=?", (key,)
+        ).fetchone()
+        if cached:
+            return json.loads(cached[0])
+        train = evaluate(b, p, BASE, windows, months)
+        reasons = failed(train)
+        result = dict(
+            id=key,
+            config=asdict(p),
+            generation=generation,
+            parent=parent,
+            stage=2,
+            train=train,
+            tests=1,
+            score=None,
+            reason=reasons,
+        )
+        with db:
+            db.execute(
+                "insert into development(id,metrics,eligible) values(?,?,?)",
+                (key, json.dumps(train, allow_nan=False), int(not reasons)),
+            )
+            db.execute(
+                "insert into results values(?,2,null,?)", (key, json.dumps(result))
+            )
+            count += 1
+            db.execute(
+                "insert or replace into meta values('checkpoint',?)",
+                (f"train:{count}",),
+            )
+        return train
+
+    if "frozen" not in meta:
+        discover(probe, seeds)
+    roster = hashlib.sha256()
+    for entry in db.execute(
+        "select seq,id,eligible,metrics from development order by seq"
+    ):
+        roster.update(json.dumps(entry).encode())
+    if "frozen" not in meta:
+        with db:
+            db.execute("insert into meta values('frozen',?)", (roster.hexdigest(),))
+            db.execute("insert into meta values('trials',?)", (str(count),))
+    elif count != int(meta["trials"]) or roster.hexdigest() != meta["frozen"]:
+        raise RuntimeError("changed training roster")
+
+    # Validation never invokes discover. No new parameters can enter the roster.
+    last = int(meta.get("validated_row", 0))
+    while True:
+        batch = db.execute(
+            """select d.seq,d.id,d.metrics,r.body from development d
+            join results r on d.id=r.id where d.eligible=1 and d.seq>?
+            order by d.seq limit 16""",
+            (last,),
+        ).fetchall()
+        if not batch:
+            break
+        for last, key, metrics, body in batch:
+            tick()
+            row = json.loads(body)
+            p = Config(**row["config"])
+            if ident(p) != key or row["train"] != json.loads(metrics):
+                raise RuntimeError("changed candidate")
+            result = screen(b, period, p, max(count, 22332), cut, trained=row["train"])
+            result.update(parent=row["parent"], generation=row["generation"])
+            with db:
+                db.execute(
+                    "update results set stage=?,score=?,body=? where id=?",
+                    (
+                        result["stage"],
+                        result["score"],
+                        json.dumps(result, allow_nan=False),
+                        result["id"],
+                    ),
+                )
+                db.execute(
+                    "insert or replace into meta values('validated_row',?)",
+                    (str(last),),
+                )
+                db.execute(
+                    "insert or replace into meta values('checkpoint',?)",
+                    (f"validation:{last}",),
+                )
+    with db:
+        db.execute("insert or replace into meta values('checkpoint','complete')")
+
+
 def main():
     started = time.monotonic()
     mode = sys.argv[1]
@@ -242,6 +359,7 @@ def main():
         mode != "run"
         or passport["source"] != "FxPro"
         or passport["rows"] != 999505
+        or passport["sha256"] != EXPECTED
         or not passport["first"].startswith("2024-04-17")
         or not passport["last"].startswith("2026-12-23")
     ):
@@ -261,33 +379,16 @@ def main():
         db.execute(
             "insert or replace into meta values('passport',?)", (json.dumps(passport),)
         )
-    start = int(dict(db.execute("select * from meta")).get("checkpoint", 0))
     lo, hi = period(0, 12)[0][0]
     ranges = sorted(b[i][3] - b[i][4] for i in range(lo, hi))
     cut = ranges[len(ranges) // 2]
     del ranges
-    trials = sum(1 for _ in expanded())
-    for i, p in enumerate(expanded()):
-        if not i % 2:
-            parent = ident(p)
-        if i < start:
-            continue
-        if STOP:
-            break
-        guard(home)
+
+    def tick():
+        progress()
         daily(db, home, started)
-        if i % 2:
-            prior = db.execute(
-                "select stage from results where id=?", (parent,)
-            ).fetchone()
-            if not prior or prior[0] < 3:
-                save(db, i, None)
-                continue
-        if db.execute("select 1 from results where id=?", (ident(p),)).fetchone():
-            save(db, i, None)
-        else:
-            result = screen(b, period, p, trials, cut)
-            save(db, i, result)
+
+    pipeline(db, b, period, cut, tick)
     report(db, home, started)
     while not STOP:
         guard(home)

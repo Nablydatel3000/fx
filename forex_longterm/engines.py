@@ -108,7 +108,18 @@ def reference(b, events, p, r=Cost(), a=0, z=None):
                 low = min(low, d * (sl - price) - costs)
             else:
                 low = min(low, d * (adverse - price) - costs)
-                if (favorable - tp) * d >= 0:
+                # Once armed, F is a nearer exit on the same favorable path.
+                # A tied or closer broker target retains priority.
+                trigger = price + d * (costs + 1)
+                if (
+                    p.model == "F"
+                    and t - opened >= p.hold
+                    and (tp - trigger) * d > 0
+                    and (favorable - trigger) * d >= 0
+                ):
+                    reason, target = "F", trigger
+                    high = max(high, 1)
+                elif (favorable - tp) * d >= 0:
                     reason, target = "TP", tp
                     high = max(high, (tp - price) * d - costs)
                 else:
@@ -230,12 +241,15 @@ def fast(b, events, p, r=Cost(), a=0, z=None, mark=None):
                 if worst <= stop:
                     why, x = "SL", stop
                 else:
-                    top = min(best, take)
+                    # Clip the excursion and equity marks at the first fill.
+                    armed = p.model == "F" and t >= due
+                    ceiling = min(take, fee + 1) if armed else take
+                    top = min(best, ceiling)
                     mfe = max(mfe, top - fee)
                     if mark:
                         mark(t, top - fee, entry + d * top, "high")
-                    if best >= take:
-                        why, x = "TP", take
+                    if best >= ceiling:
+                        why, x = ("TP" if ceiling == take else "F"), ceiling
                     elif j + 1 == end:
                         why, x = "boundary", d * (c - base)
                     else:

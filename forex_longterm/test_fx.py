@@ -367,3 +367,185 @@ class Tests(unittest.TestCase):
             self.assertEqual(len(json.loads((home / "candidates.json").read_text())), 5)
             db.close()
             lock.close()
+
+    def test_f_manual_fills(self):
+        # Expected values from hand ledger; each engine checked separately.
+        p = replace(P, model="F")
+        costs = Cost(8, 2, 5, 10)
+        cases = [
+            # BUY entry 100017, Bid trigger 100028, exit 100026
+            (
+                1,
+                [
+                    bar(0, s=15),
+                    bar(29, h=80),
+                    bar(30, h=27),
+                    bar(31, h=28),
+                    bar(32, 40),
+                ],
+                costs,
+                (31, 100026, 1, "F", 53),
+            ),
+            # SELL entry 99998, Ask trigger 99987, Bid 99967 at spread 20
+            (
+                -1,
+                [bar(0, s=15), bar(30, l=-32, s=20), bar(31, l=-33, s=20)],
+                costs,
+                (31, 99989, 1, "F", 1),
+            ),
+            # Stop wins ambiguous adverse/favorable paths, including a TP touch.
+            (1, [bar(0), bar(30, l=-200, h=400)], R, (30, 99800, -200, "SL", 0)),
+            (-1, [bar(0), bar(30, h=200, l=-2)], R, (30, 100200, -200, "SL", 0)),
+            # Threshold precedes further TP on continuous favorable move.
+            (1, [bar(0), bar(30, h=410)], R, (30, 100001, 1, "F", 1)),
+            (1, [bar(0), bar(35, 12, l=-205)], R, (35, 100012, 12, "F", 12)),
+            (1, [bar(0), bar(35, 420)], R, (35, 100420, 420, "TP", 420)),
+            # Wednesday rollover adds 15. Bid threshold = 2+2+8+15+1.
+            (
+                1,
+                [bar(0), bar(600, h=27), bar(601, h=28)],
+                costs,
+                (601, 100026, 1, "F", 1),
+            ),
+            (
+                1,
+                [bar(0), bar(29, h=10), bar(30, h=0, c=-1, l=-1)],
+                R,
+                (30, 99999, -1, "boundary", 10),
+            ),
+        ]
+        for engine in (reference, fast):
+            for d, rows, cost, expected in cases:
+                with self.subTest(engine=engine.__name__, expected=expected):
+                    (trade,) = engine(rows, [(0, d)], replace(p, carry=True), cost)
+                    self.assertEqual(
+                        (trade.end - T, trade.exit, trade.pnl, trade.reason, trade.mfe),
+                        expected,
+                    )
+
+    def test_f_marks_end_at_trigger(self):
+        marks = []
+        list(
+            fast(
+                [bar(0), bar(30, h=180, c=160)],
+                [(0, 1)],
+                replace(P, model="F"),
+                R,
+                mark=lambda *args: marks.append(args),
+            )
+        )
+        self.assertEqual(max(x[1] for x in marks), 1)
+        self.assertEqual(marks[-1][3], "exit")
+
+    def test_expansion_barrier_and_resume(self):
+        from runner import pipeline
+        from unittest.mock import patch
+        import json
+
+        with tempfile.TemporaryDirectory() as h:
+            db, lock = connect(Path(h), "test")
+
+            def meta():
+                return dict(db.execute("select * from meta"))
+
+            def period(i, j):
+                self.assertEqual((i, j), (0, 12))
+                return [(0, 42)], ["training"]
+
+            visited = []
+
+            def train(b, p, r, windows, months):
+                self.assertNotIn("frozen", meta())
+                self.assertEqual(windows, [(0, 42)])
+                visited.append(ident(p))
+                return dict(
+                    positive=0.9,
+                    equity=dict(dd=1 + abs(p.k - 120)),
+                    pf=2,
+                    net=5,
+                    trades=40,
+                    annual={},
+                )
+
+            validations = []
+
+            def validate(b, period, p, trials, cut, trained):
+                self.assertIn("frozen", meta())
+                validations.append(ident(p))
+                return dict(
+                    stage=3,
+                    id=ident(p),
+                    score=None,
+                    reason=["validation"],
+                    tests=2,
+                    train=trained,
+                    config=vars(p),
+                )
+
+            def interrupt():
+                if len(visited) == 3:
+                    raise InterruptedError
+
+            args = (db, [], period, 0)
+            with patch("runner.evaluate", train), patch("runner.screen", validate):
+                with self.assertRaises(InterruptedError):
+                    pipeline(*args, interrupt, [P])
+                self.assertFalse(validations)
+
+                def stop_validation():
+                    if len(validations) == 1:
+                        raise InterruptedError
+
+                with self.assertRaises(InterruptedError):
+                    pipeline(*args, stop_validation, [P])
+                frozen = meta()["frozen"]
+                with patch("runner.discover", side_effect=AssertionError):
+                    pipeline(*args, lambda: None, [P])
+                    pipeline(*args, lambda: None, [P])
+                self.assertEqual(meta()["frozen"], frozen)
+                self.assertEqual(meta()["checkpoint"], "complete")
+                self.assertEqual(visited, validations)
+                self.assertEqual(len(set(visited)), len(visited))
+                self.assertIn(ident(replace(P, k=120)), visited)
+                self.assertTrue(
+                    any(
+                        json.loads(body)["generation"] >= 2
+                        for body, in db.execute("select body from results")
+                    )
+                )
+            with db:
+                db.execute("update development set eligible=0 where seq=1")
+            with self.assertRaisesRegex(RuntimeError, "changed training roster"):
+                pipeline(*args, lambda: None, [P])
+            db.close()
+            lock.close()
+
+    def test_no_expansion_on_bad_training(self):
+        from research import discover
+
+        seen = []
+
+        def probe(p, generation, parent):
+            seen.append((p, generation, parent))
+            return dict(trades=2, net=1, pf=3, positive=1)
+
+        discover(probe, [P])
+        self.assertEqual(seen, [(P, 0, None)])
+
+    def test_control_audit(self):
+        from fxpro_audit import audit, diagnostics, check_control
+
+        with tempfile.TemporaryDirectory() as h:
+            folder = Path(h)
+            rows = [
+                bar(i - 630, i // 30 * 10 if i < 600 else 150, s=14) for i in range(631)
+            ]
+            result = check_control(rows, folder)
+            self.assertEqual(result["signals"], {1: 1})
+            self.assertEqual(result["trades"], 1)
+            rows.append(bar(61, s=110))
+            report = diagnostics(rows, folder)
+            self.assertEqual(report["above100"], 1)
+            self.assertEqual(report["gaps"]["minutes"], 60)
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                audit(folder / "ledger.csv", "UTC", folder / "invalid")
