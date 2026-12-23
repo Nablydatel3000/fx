@@ -66,10 +66,12 @@ class Margin:
         self.history.extend((self.required, pnl))
         self.required = 0
 
-    def report(self):
+    def report(self, progress=None):
         rng = random.Random(42)
         trials = []
         for _ in range(500):
+            if progress:
+                progress()
             cash = need = 0
             for i in blocks(len(self.history) // 2, rng):
                 req, pnl = self.history[2 * i : 2 * i + 2]
@@ -131,10 +133,13 @@ def evaluate(b, p, r, windows, months, capital=False, bootstrap=False, regime_cu
     profit = sum(wins)
     loss = -sum(losses)
     n = len(results)
+    progress = getattr(b, "progress", None)
     stress = []
     if bootstrap and n:
         rng = random.Random(42)
         for _ in range(500):
+            if progress:
+                progress()
             curve = Draw()
             x = 0
             for j, i in enumerate(blocks(n, rng)):
@@ -171,7 +176,7 @@ def evaluate(b, p, r, windows, months, capital=False, bootstrap=False, regime_cu
         mfe=mfe / 100,
         trade_share=max(wins, default=0) / (profit or 1),
         month_share=max([0] + full) / (sum(max(v, 0) for v in full) or 1),
-        capital={x.lev: x.report() for x in margins},
+        capital={x.lev: x.report(progress) for x in margins},
         bootstrap=(
             dict(net05=sorted(stress)[24][0], dd95=sorted(x[1] for x in stress)[474])
             if stress

@@ -4,7 +4,7 @@ from market import Config, Cost, rules, stamp, signals
 from engines import fast, reference
 from analysis_fx import evaluate
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 SEED = 1234
 BASE = Cost()
 FIELDS = dict(

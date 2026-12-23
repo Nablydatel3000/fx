@@ -6,7 +6,10 @@ Type=simple
 DynamicUser=yes
 StateDirectory=forex-longterm
 WorkingDirectory=/opt/forex-longterm/current
-EnvironmentFile=/etc/forex-longterm.conf
+SupplementaryGroups=forex-longterm-data
+Environment=FX_FILE=/opt/forex-longterm/data/FxPro_EURUSD_M1.zip FX_ZONE=Europe/Helsinki
+EnvironmentFile=-/etc/forex-longterm.conf
+EnvironmentFile=-/etc/forex-mail.env
 Environment=FX_SERVICE=1 FX_HOME=/var/lib/forex-longterm PYTHONDONTWRITEBYTECODE=1
 ExecStart=/usr/bin/python3 -B runner.py run ${FX_FILE} ${FX_ZONE} FxPro
 CPUQuota=30%

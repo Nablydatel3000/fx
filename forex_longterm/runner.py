@@ -2,7 +2,7 @@ import os, sys, sqlite3, signal, time, shutil, fcntl, subprocess, csv, logging, 
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from datetime import datetime, timezone
-from email.message import EmailMessage
+from mailer import deliver
 from market import load, digest, Series
 from fxpro_audit import EXPECTED
 import json, hashlib
@@ -29,6 +29,24 @@ def stop(*args):
     STOP = True
 
 
+def cgroup():
+    return Path("/sys/fs/cgroup") / Path("/proc/self/cgroup").read_text().strip().split(
+        "::"
+    )[-1].lstrip("/")
+
+
+def validate_limits():
+    cg = cgroup()
+    quota, period = map(int, (cg / "cpu.max").read_text().split())
+    if (
+        quota * 10 != period * 3
+        or int((cg / "memory.max").read_text()) != 350 * 1024**2
+        or (cg / "memory.swap.max").read_text().strip() != "0"
+        or os.nice(0) != 19
+    ):
+        raise RuntimeError("unexpected service limits")
+
+
 def memory():
     values = {}
     for key in ("current", "peak", "max"):
@@ -48,10 +66,7 @@ def guard(home):
     if resource.getrusage(resource.RUSAGE_SELF).ru_maxrss > 300 * 1024:
         raise RuntimeError("RSS")
     if os.getenv("FX_SERVICE"):
-        cg = Path("/sys/fs/cgroup") / Path(
-            "/proc/self/cgroup"
-        ).read_text().strip().split("::")[-1].lstrip("/")
-        if int((cg / "memory.current").read_text()) > 315 * 1024**2:
+        if int(memory()["current"]) > 315 * 1024**2:
             raise RuntimeError("service memory")
 
 
@@ -120,6 +135,10 @@ def report(db, home, started):
         for stage, body in db.execute(
             "select stage,body from results order by score desc"
         ):
+            if data["unique"] % 128 == 0:
+                guard(home)
+                if STOP:
+                    raise InterruptedError
             row = json.loads(body)
             data["tests"] += row["tests"]
             data["unique"] += 1
@@ -165,23 +184,20 @@ def daily(db, home, started):
     if dict(db.execute("select * from meta")).get("reported") == today:
         return
     text = report(db, home, started)
-    target = os.getenv("FX_EMAIL")
-    if target:
-        mail = EmailMessage()
-        mail["To"] = target
-        mail["Subject"] = "FOREX LONG-TERM M1 " + today
-        mail.set_content(text)
-        try:
-            subprocess.run(
-                ["/usr/sbin/sendmail", "-t", "-oi"],
-                input=mail.as_bytes(),
-                check=True,
-                timeout=30,
-            )
-        except (OSError, subprocess.SubprocessError):
-            logging.exception("mail delivery failed")
+    # Reserve the UTC date durably before SMTP. Ambiguous delivery must not
+    # produce a second message after an interrupted process restarts.
     with db:
+        claimed = db.execute(
+            "insert or ignore into meta values(?, 'reserved')", ("mail:" + today,)
+        ).rowcount
         db.execute("insert or replace into meta values('reported',?)", (today,))
+    if claimed:
+        sent = deliver("FOREX LONG-TERM M1 " + today, text)
+        with db:
+            db.execute(
+                "update meta set value=? where key=?",
+                ("accepted" if sent else "unconfirmed", "mail:" + today),
+            )
 
 
 class CheckedSeries(Series):
@@ -190,16 +206,19 @@ class CheckedSeries(Series):
         self.home = home
         self.calls = 0
 
+    def progress(self):
+        if STOP:
+            raise InterruptedError
+        guard(self.home)
+
     def __getitem__(self, i):
         self.calls += 1
         if self.calls % 16384 == 0:
-            if STOP:
-                raise InterruptedError
-            guard(self.home)
+            self.progress()
         return super().__getitem__(i)
 
 
-def pipeline(db, b, period, cut, tick, seeds=None):
+def pipeline(db, b, period, cut, tick, seeds=None, *, benchmark=False):
     """Commit each training observation. Replay cached train-only decisions on restart."""
     db.execute(
         """create table if not exists development(
@@ -247,6 +266,12 @@ def pipeline(db, b, period, cut, tick, seeds=None):
         return train
 
     if "frozen" not in meta:
+        if benchmark:
+            if not seeds or len(seeds) > 28:
+                raise ValueError("benchmark queue")
+            for seed in seeds:
+                probe(seed, 0, None)
+            return
         discover(probe, seeds)
     roster = hashlib.sha256()
     for entry in db.execute(
@@ -301,6 +326,20 @@ def pipeline(db, b, period, cut, tick, seeds=None):
         db.execute("insert or replace into meta values('checkpoint','complete')")
 
 
+def log_handler(home):
+    return RotatingFileHandler(home / "errors.log", maxBytes=131072, backupCount=2)
+
+
+def identity(passport):
+    code = hashlib.sha256(
+        "".join(digest(x) for x in sorted(ROOT.glob("*.py"))).encode()
+    ).hexdigest()
+    key = hashlib.sha256(
+        json.dumps([passport, code], sort_keys=True).encode()
+    ).hexdigest()
+    return code, key
+
+
 def main():
     started = time.monotonic()
     mode = sys.argv[1]
@@ -309,19 +348,19 @@ def main():
     if mode == "report":
         print((home / "report.json").read_text())
         return
-    logging.basicConfig(
-        handlers=[
-            RotatingFileHandler(home / "errors.log", maxBytes=131072, backupCount=2)
-        ]
-    )
+    logging.basicConfig(handlers=[log_handler(home)])
     guard(home)
     if mode == "run":
         owner = open(home / "process.lock", "a")
         fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if os.environ.get("FX_SERVICE") != "1":
             raise RuntimeError("systemd only")
+        validate_limits()
         subprocess.run(
-            [sys.executable, "-B", "-m", "unittest", "test_fx"], cwd=ROOT, check=True
+            [sys.executable, "-B", "-m", "unittest", "test_fx"],
+            cwd=ROOT,
+            check=True,
+            env={k: v for k, v in os.environ.items() if not k.startswith("FX_")},
         )
 
     def progress():
@@ -332,12 +371,7 @@ def main():
     b, passport = load(sys.argv[2], sys.argv[3], sys.argv[4], progress)
     if STOP:
         return
-    code = hashlib.sha256(
-        "".join(digest(x) for x in sorted(ROOT.glob("*.py"))).encode()
-    ).hexdigest()
-    key = hashlib.sha256(
-        json.dumps([passport, code], sort_keys=True).encode()
-    ).hexdigest()
+    code, key = identity(passport)
     if mode == "inspect":
         from engines import Trade
 
@@ -386,9 +420,15 @@ def main():
 
     def tick():
         progress()
-        daily(db, home, started)
+        if db.execute("select 1 from results limit 1").fetchone():
+            daily(db, home, started)
 
-    pipeline(db, b, period, cut, tick)
+    try:
+        pipeline(db, b, period, cut, tick)
+    except InterruptedError:
+        if not STOP:
+            raise
+        return
     report(db, home, started)
     while not STOP:
         guard(home)

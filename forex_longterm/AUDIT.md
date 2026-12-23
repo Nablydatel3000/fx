@@ -1,4 +1,5 @@
 # Протокол проверки FOREX LONG-TERM v1.0
+[Нагрузка и автономная работа 1.0.2](OPS_RU.md) · [Инструкция SSH](VPS_RU.md)
 [Четыре сценария исполнения Adaptive Pullback B и помесячные результаты](EXECUTION_RU.md)
 ## Аудит полученного FxPro_EURUSD_M1.zip
 
