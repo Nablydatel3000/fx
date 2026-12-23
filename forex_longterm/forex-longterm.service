@@ -1,0 +1,26 @@
+[Unit]
+Description=Offline EURUSD long-term M1 research
+After=local-fs.target
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=forex-longterm
+WorkingDirectory=/opt/forex-longterm/current
+EnvironmentFile=/etc/forex-longterm.conf
+Environment=FX_SERVICE=1 FX_HOME=/var/lib/forex-longterm PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -B runner.py run ${FX_FILE} ${FX_ZONE} FxPro
+CPUQuota=30%
+Nice=19
+MemoryMax=350M
+MemorySwapMax=0
+TasksMax=8
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+UMask=0077
+TimeoutStopSec=45
+Restart=no
+[Install]
+WantedBy=multi-user.target

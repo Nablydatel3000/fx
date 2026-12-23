@@ -1,0 +1,369 @@
+import unittest, tempfile, zipfile, random, itertools
+from pathlib import Path
+from dataclasses import replace
+from market import *
+from engines import *
+from analysis_fx import *
+from runner import connect, save, report
+from research import configs, ident, screen, calendar_split
+import time
+
+T = minute("2025-01-01T14:00")
+P = Config(tf=1, hold=30, sl=200, trail=0, model="C")
+R = Cost(0, 0, 0, 0)
+
+
+def bar(i, x=0, h=None, l=None, c=None, s=0):
+    return (T + i, T + i, *[100000 + (x if v == None else v) for v in (x, h, l, c)], s)
+
+
+class Tests(unittest.TestCase):
+    def runpair(self, b, p=P, r=R, d=1):
+        a = list(reference(b, [(0, d)], p, r))
+        self.assertEqual(a, list(fast(b, [(0, d)], p, r)))
+        return a[0]
+
+    def test_prices(self):
+        self.assertEqual(self.runpair([bar(0, h=500, l=-300)]).pnl, -200)
+        self.assertEqual(self.runpair([bar(0, h=400)]).pnl, 400)
+        self.assertEqual(self.runpair([bar(0, l=-420, s=20)], d=-1).pnl, 400)
+        self.assertEqual(self.runpair([bar(0, h=180, s=20)], d=-1).pnl, -200)
+        for d in (-1, 1):
+            self.assertEqual(
+                self.runpair([bar(0, s=15)], r=Cost(8, 2, 5, 10), d=d).pnl, -27
+            )
+        self.assertEqual(self.runpair([bar(0), bar(1, -300)]).pnl, -300)
+
+    def test_midnight(self):
+        self.assertEqual(self.runpair([bar(0), bar(570)]).reason, "calendar")
+        self.assertEqual(
+            self.runpair([bar(0), bar(600)], replace(P, carry=True), Cost()).swaps, 15
+        )
+        self.assertEqual(self.runpair([bar(0), bar(20)]).reason, "boundary")
+
+    def test_trailing(self):
+        p = replace(P, trail=100)
+        a = self.runpair(
+            [
+                bar(0, h=110, l=-50, c=100),
+                bar(1, 110, 220, 50, 200),
+                bar(2, 170, 180, 100),
+            ],
+            p,
+        )
+        self.assertEqual(a.changes, ((T, 100010), (T + 1, 100160)))
+        self.assertEqual(a.pnl, 160)
+        self.assertEqual(a.end, T + 2)
+
+    def test_models(self):
+        for model, x, why in [
+            ("A", 10, "A"),
+            ("B", 20, "B"),
+            ("C", -1, "boundary"),
+            ("D", 0, "D"),
+            ("D", 1, "boundary"),
+            ("E", 1, "E"),
+            ("E", 0, "boundary"),
+            ("F", 0, "F"),
+            ("G", 0, "G"),
+            ("G", 10, "SL"),
+        ]:
+            a = self.runpair(
+                [bar(0), bar(30, x), bar(31, 2, l=-10)], replace(P, model=model)
+            )
+            self.assertEqual(a.reason, why, model)
+        self.assertEqual(
+            self.runpair(
+                [bar(0), bar(30, 2), bar(31, -5)],
+                replace(P, model="G"),
+                Cost(0, 0, 0, 5),
+            ).reason,
+            "G_limit",
+        )
+        self.assertEqual(
+            self.runpair(
+                [bar(0, 0, 150, 0, 140), bar(30, 125), bar(31, 125)],
+                replace(P, model="B", trail=100),
+            ).reason,
+            "boundary",
+        )
+
+    def test_control(self):
+        for d in (-1, 1):
+            b = [
+                bar(i - 630, d * (i // 30 * 10 if i < 600 else 150)) for i in range(631)
+            ]
+            self.assertEqual(list(signals(b, Config(), 0, len(b))), [(630, d)])
+            self.assertFalse(list(signals(b[:120] + b[121:], Config(), 0, 630)))
+            self.assertFalse(list(signals(b, Config(start=10), 0, len(b))))
+            self.assertFalse(list(signals(b, Config(), 1, len(b))))
+
+    def test_future(self):
+        b = [bar(i, i * 10) for i in range(150)]
+        p = replace(P, family="momentum", once=False)
+
+        def past(rows):
+            e = list(signals(rows, p, 0, len(rows)))
+            return [x for x in e if x[0] < 100], [
+                x for x in fast(rows, e, p) if x.end < T + 100
+            ]
+
+        self.assertTrue(past(b)[1])
+        self.assertEqual(
+            past(b), past(b[:100] + [bar(i, -500) for i in range(100, 150)])
+        )
+
+    def test_draw(self):
+        curve = Draw()
+        for i, x in enumerate((2, -4, 2, 5, 0, -3)):
+            curve.add(i, x)
+        self.assertEqual((curve.dd, curve.since, curve.recovery), (8, 4, 1))
+        b = [bar(i, i * 10) for i in range(60)]
+        m = evaluate(
+            b,
+            replace(P, family="momentum"),
+            R,
+            [(0, 60)],
+            ["2025-01", "2025-02"],
+            True,
+            True,
+        )
+        self.assertEqual(m["average"], 1.90)
+        self.assertEqual(m["balance"]["dd"], 0)
+        self.assertEqual(m["equity"]["floor"], 0)
+        self.assertEqual(len(m["capital"]), 4)
+
+    def test_margin(self):
+        a = Margin(32, 0.5)
+        a.update(T, 0, 100000, "entry", 0)
+        self.assertEqual(a.rows[20]["failure"][1], "insufficient")
+        a.update(T + 1, -36, 100000, "low", 0)
+        self.assertEqual(a.rows[50]["failure"], [T + 1, "stop-out"])
+        a.update(T + 2, 500, 100000, "exit", 0)
+        self.assertEqual(a.rows[50]["peak"], 50)
+
+    def test_import(self):
+        header = "DATE TIME OPEN HIGH LOW CLOSE TICKVOL VOL SPREAD\n"
+        line = "2024.12.31 23:59:00 1 1 1 1 2 0 15\n"
+        after = "2025.01.01 00:01:00 1 1 1 1 2 0 10\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "data"
+            for sep in ("\t", ",", ";"):
+                with zipfile.ZipFile(f, "w") as archive:
+                    archive.writestr("b.csv", (header + line + after).replace(" ", sep))
+                b, meta = load(f, "Europe/Helsinki", "fixture")
+                self.assertEqual(meta["audit"]["missing"], 1)
+                self.assertEqual(b[0][1] - b[0][0], 120)
+            for invalid in [
+                line + line,
+                after + line,
+                line[:-4],
+                line.replace("23:59:00", "23:59:01"),
+                line.replace("2024.12.31 23:59", "2025.03.30 03:30"),
+                line.replace("2024.12.31 23:59", "2025.10.26 03:30"),
+            ]:
+                f.write_text((header + invalid).replace(" ", ","))
+                with self.assertRaises(ValueError):
+                    load(f, "Europe/Helsinki", "test")
+
+    def test_restart(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            db, lock = connect(home, "seed")
+            with self.assertRaises(BlockingIOError):
+                connect(home, "seed")
+            row = dict(id="one", stage=2, score=None, tests=1, reason=["sample"])
+            save(db, 0, row)
+            db.close()
+            lock.close()
+            db, lock = connect(home, "seed")
+            self.assertEqual(dict(db.execute("select * from meta"))["checkpoint"], "1")
+            report(db, home, time.monotonic())
+            db.close()
+            lock.close()
+        self.assertEqual(
+            list(itertools.islice(configs(), 100)),
+            list(itertools.islice(configs(), 100)),
+        )
+
+    def test_random(self):
+        rng = random.Random(921)
+        total = 0
+        for i in range(3000):
+            x = 0
+            rows = []
+            for j in range(90):
+                x += rng.randint(-90, 90)
+                rows.append(
+                    bar(
+                        j * 10,
+                        x,
+                        x + rng.randrange(160),
+                        x - rng.randrange(160),
+                        x,
+                        rng.randrange(40),
+                    )
+                )
+            p = replace(
+                P,
+                once=False,
+                model=rng.choice("ABCDEFG"),
+                trail=rng.choice([0, 50, 75, 100, 125, 150, 200]),
+                carry=i % 2,
+                rr=rng.choice((2, 3)),
+                threshold=rng.choice([1, 10, 20, 30, 50]),
+                hold=rng.choice([30, 45, 60, 90, 120, 150, 180, 240]),
+                sl=rng.choice([100, 200, 300]),
+            )
+            events = [(j, rng.choice([-1, 1])) for j in range(0, 90, 4)]
+            cost = Cost(
+                rng.randrange(15),
+                rng.randrange(11),
+                rng.randrange(10),
+                rng.randrange(25),
+                rng.choice([None, 14, 25]),
+                rng.choice([0, 7]),
+            )
+            trades = list(reference(rows, events, p, cost))
+            self.assertEqual(trades, list(fast(rows, events, p, cost)), i)
+            total += len(trades)
+        print("3000 differential runs, trades:", total)
+
+    def test_periods(self):
+        b = []
+        for y in range(2024, 2027):
+            for m in range(1, 13):
+                t = minute(f"{y}-{m:02}-01")
+                b.append((t, t, 1, 1, 1, 1, 0))
+        period = calendar_split(b)
+        self.assertEqual(len(period(28, 32)[1]), 3)
+        m = evaluate(b, P, R, *period(0, 32))
+        self.assertTrue(m["annual"]["2025"]["complete"])
+        self.assertFalse(m["annual"]["2026"]["complete"])
+        self.assertEqual(screen(b, period, P, 100)["stage"], 2)
+
+    def test_windows(self):
+        b = [bar(595 + i, 10 * i) for i in range(45)]
+        p = replace(P, start=23, width=2, family="momentum")
+        self.assertTrue(list(signals(b, p, 0, len(b))))
+        for f in rules:
+            q = replace(p, family=f)
+            self.assertTrue(all(i >= 21 for i, d in signals(b, q, 0, len(b))))
+
+    def test_net_stop(self):
+        t = self.runpair(
+            [bar(0), bar(30, 50), bar(31, 40, l=0)], replace(P, model="G"), Cost()
+        )
+        self.assertEqual((t.changes, t.pnl), (((T + 30, 100012),), 0))
+
+    def test_trade_marks(self):
+        marks = []
+        b = [bar(0, h=150, l=-1, c=10), bar(1, 10, h=20, l=-80)]
+        list(fast(b, [(0, 1)], P, R, mark=lambda *x: marks.append(x)))
+        curve = Draw()
+        for t, x, _, _ in marks:
+            curve.add(t, x)
+        self.assertEqual(curve.dd, 230)
+
+    def test_equivalence(self):
+        p = replace(P, once=False, carry=True, trail=100)
+        b = [bar(i, 0, h=25, l=-5) for i in range(15)]
+        self.assertEqual(len(list(fast(b, [(0, 1), (1, -1)], p, R))), 1)
+        self.assertEqual(self.runpair([bar(0, 0, 500, -300)], p, R, -1).reason, "SL")
+
+    def test_checkpoint_atomic(self):
+        import sqlite3
+
+        with tempfile.TemporaryDirectory() as h:
+            db, lock = connect(Path(h), "run1")
+            row = dict(id="a", stage=1, score=None)
+            save(db, 0, row)
+            with self.assertRaises(sqlite3.IntegrityError):
+                save(db, 1, row)
+            self.assertEqual(dict(db.execute("select * from meta"))["checkpoint"], "1")
+            db.close()
+            lock.close()
+
+    def test_pipeline_wiring(self):
+        from unittest.mock import patch
+
+        def fixture(*args, **kwargs):
+            return dict(
+                regimes=dict(high=10, low=10, high_count=20, low_count=20),
+                trades=150,
+                net=100,
+                pf=2,
+                positive=1,
+                annual={},
+                bootstrap=dict(net05=5),
+                equity=dict(dd=5),
+                loss_run=2,
+                average=8,
+                capital={},
+            )
+
+        with patch("research.evaluate", fixture):
+            row = screen([], lambda a, z: ([], []), P, 22332)
+            self.assertEqual(row["stage"], 7)
+            self.assertEqual(len(row["stress"]), 22)
+            self.assertTrue(0 < row["score"] <= 100)
+
+    def test_seal(self):
+        from holdout import reserve
+
+        with tempfile.TemporaryDirectory() as h:
+            f = Path(h) / "data"
+            f.write_text("test")
+            reserve(h, f, [])
+            with self.assertRaises(FileExistsError):
+                reserve(h, f, [])
+
+    def test_synthetic_control_comparison(self):
+        from research import compare
+
+        b = [bar(i - 630, i // 30 * 10 if i < 600 else 150) for i in range(631)]
+        self.assertEqual(compare(b, Config(), 0, len(b)), 1)
+
+    def test_bad_ohlc_and_units(self):
+        with tempfile.TemporaryDirectory() as h:
+            f = Path(h) / "bad.csv"
+            for prices in ("1,0.9,0.8,1", "1,1,1,1.000001", "1,1,1,1.1"):
+                f.write_text(
+                    "DATE,TIME,OPEN,HIGH,LOW,CLOSE,TICKVOL,VOL,SPREAD\n2025.01.01,00:00:00,"
+                    + prices
+                    + ",2,0,14\n"
+                )
+                with self.assertRaises(ValueError):
+                    load(f, "UTC", "test")
+
+    def test_no_reentry_and_g_fallback(self):
+        rows = [bar(0), bar(30, 2), bar(31, -5)]
+        a = self.runpair(rows, replace(P, model="G"), Cost(0, 0, 0, 5))
+        self.assertEqual((a.end, a.pnl), (T + 31, -5))
+        rows = [bar(0, h=500), bar(1, h=500)]
+        self.assertEqual(len(list(fast(rows, [(0, 1), (1, 1)], P, R))), 1)
+
+    def test_daily_export(self):
+        import json
+
+        with tempfile.TemporaryDirectory() as h:
+            home = Path(h)
+            db, lock = connect(home, "fixture")
+            for i in range(5):
+                save(
+                    db,
+                    i,
+                    dict(
+                        id=str(i),
+                        stage=7,
+                        score=i,
+                        tests=2,
+                        config={},
+                        status="fixture",
+                    ),
+                )
+            data = json.loads(report(db, home, time.monotonic()))
+            self.assertEqual([x["score"] for x in data["top"]], [4, 3, 2])
+            self.assertEqual(len(json.loads((home / "candidates.json").read_text())), 5)
+            db.close()
+            lock.close()
