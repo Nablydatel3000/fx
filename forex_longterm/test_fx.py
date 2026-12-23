@@ -549,3 +549,22 @@ class Tests(unittest.TestCase):
             self.assertEqual(report["gaps"]["minutes"], 60)
             with self.assertRaisesRegex(ValueError, "SHA-256"):
                 audit(folder / "ledger.csv", "UTC", folder / "invalid")
+
+    def test_control_gap_and_dst(self):
+        from fxpro_audit import check_control, diagnostics
+
+        with tempfile.TemporaryDirectory() as h:
+            rows = [bar(i - 630, i // 30 * 10 if i < 600 else 150, s=14) for i in range(631)]
+            rows.append(bar(3, 150, s=101))
+            control = check_control(rows, Path(h))
+            self.assertEqual(control["flagged_position_minutes"], 1)
+            self.assertEqual(control["trades_across_gaps"][0]["missing"], 2)
+            friday = minute("2025-03-28T20:59")
+            monday = minute("2025-03-30T21:00")
+            bars = [
+                (friday, friday + 120, 1, 1, 1, 1, 14),
+                (monday, monday + 180, 1, 1, 1, 1, 14),
+            ]
+            info = diagnostics(bars, Path(h))
+            self.assertEqual(info["friday_last_bar_new_york"], {"16:59": 1})
+            self.assertEqual(info["gaps"]["minutes"], 2880)

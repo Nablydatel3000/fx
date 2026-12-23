@@ -2,6 +2,7 @@
 
 import csv
 import json
+from zoneinfo import ZoneInfo
 from collections import Counter
 from itertools import zip_longest
 from pathlib import Path
@@ -47,6 +48,9 @@ def check_control(b, folder):
         writer.writerow(Trade._fields)
         count = compare(b, p, 0, len(b), writer)
     exits = Counter()
+    uncertain = []
+    flags = 0
+    net = 0
     day = None
     j = 0
     for trade in fast(b, control_events(b), p, BASE):
@@ -62,11 +66,26 @@ def check_control(b, folder):
             raise ValueError(("ledger invariant", j))
         day = m // 1440
         exits[trade.reason] += 1
+        net += trade.pnl
+        first = j
+        while True:
+            flags += int(b[j][6] == 0 or b[j][6] > 100)
+            if b[j][0] == trade.end:
+                break
+            j += 1
+        missing = trade.end - trade.start - (j - first)
+        if missing:
+            uncertain.append(
+                dict(entry_server=stamp(m).strftime("%F %R"), missing=missing)
+            )
     if sum(exits.values()) != count:
         raise ValueError("trade count mismatch")
     return dict(
         signals=dict(sides),
         trades=count,
+        net_points=net,
+        flagged_position_minutes=flags,
+        trades_across_gaps=uncertain,
         exits=dict(exits),
         ledger_sha256=digest(folder / "ledger.csv"),
     )
@@ -74,6 +93,8 @@ def check_control(b, folder):
 
 def diagnostics(b, folder):
     spreads = Counter()
+    friday_closes = Counter()
+    ny = ZoneInfo("America/New_York")
     changes = []
     gaps = Counter()
     with (folder / "gaps.csv").open("x") as out:
@@ -92,6 +113,8 @@ def diagnostics(b, folder):
                 continue
             t, m = row[:2]
             prev, local = b[i - 1][:2]
+            if local // 1440 != m // 1440 and stamp(local).weekday() == 4:
+                friday_closes[stamp(prev).astimezone(ny).strftime("%H:%M")] += 1
             shift = m - local - (t - prev)
             if t - prev == 1 and not shift:
                 continue
@@ -104,6 +127,7 @@ def diagnostics(b, folder):
                 gaps["under_hour" if t - prev - 1 < 60 else "at_least_hour"] += 1
     return dict(
         gaps=dict(gaps),
+        friday_last_bar_new_york=dict(friday_closes),
         assumed_offset_changes=changes,
         spread_histogram=dict(spreads),
         zero=spreads[0],
