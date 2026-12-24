@@ -114,8 +114,8 @@ def run(archive,directory,probe=False):
                     if outcome is None:
                         outcome=dict(id=key,sl=sl,rr=rr,counts=passage(b,indices,side,sl,rr));store.artifact(pid,outcome)
                     paths.append(outcome)
-            variants=[Strategy(sl=150,rr=rr,trail=0,model='A',hold=240) for rr in (2,3,4)]
-            variants.append(Strategy(sl=150,rr=3,trail=100,model='A',hold=240))
+            variants=[Strategy(family=chosen['family'],sl=150,rr=rr,trail=0,model='A',hold=240) for rr in (2,3,4)]
+            variants.append(Strategy(family=chosen['family'],sl=150,rr=3,trail=100,model='A',hold=240))
             for v,p in enumerate(variants[:1] if probe else variants):
                 for name,r in list(scenarios.items())[:1] if probe else scenarios.items():
                     check();cid=f'{key}:v{v}:{name}';body=store.get(cid)
@@ -125,14 +125,17 @@ def run(archive,directory,probe=False):
                         if left!=trades or vars(lb)!=vars(book):raise ValueError('engine mismatch '+cid)
                         metrics=summary(b,trades,book,b[test_start][1],b[end-1][1])
                         test_days=days[days>=b[test_start][1]//1440]
-                        trade_days=np.searchsorted(test_days,np.array([b[int(np.searchsorted(a['utc'],t.end))][1]//1440 for t in trades]))
+                        trade_days=np.searchsorted(test_days,np.array([b[int(np.searchsorted(a['utc'],np.int32(t.end)))][1]//1440 for t in trades]))
                         vals=np.array([t.pnl for t in trades])
                         inf=inference(vals,trade_days,len(test_days))
                         boot=block_bootstrap(vals,trade_days,len(test_days)) if len(vals) else None
                         with gzip.open(root/(identity(cid)+'.trades.jsonl.gz'),'wt') as stream:
                             for t in trades:
-                                item=t._asdict();item['entry_server']=stamp(b[int(np.searchsorted(a['utc'],t.start))][1]).isoformat()
-                                item['exit_server']=stamp(b[int(np.searchsorted(a['utc'],t.end))][1]).isoformat()
+                                item=t._asdict();item['entry_server']=stamp(b[int(np.searchsorted(a['utc'],np.int32(t.start)))][1]).replace(tzinfo=None).isoformat()
+                                item['exit_server']=stamp(b[int(np.searchsorted(a['utc'],np.int32(t.end)))][1]).replace(tzinfo=None).isoformat()
+                                item['entry_utc_assumed']=stamp(t.start).isoformat();item['exit_utc_assumed']=stamp(t.end).isoformat()
+                                item['utc_clock_assumption']='Europe/Helsinki, unconfirmed'
+                                item['changes_server']=[[stamp(b[int(np.searchsorted(a['utc'],np.int32(when)))][1]).replace(tzinfo=None).isoformat(),price] for when,price in t.changes]
                                 stream.write(json.dumps(item)+'\n')
                         ten,account=collect(fast,b,events,p,replace(r,deposit=1000),test_start,end)
                         body=dict(id=cid,signal=key,variant=v,scenario=name,parameters=asdict(p),metrics=metrics,
@@ -153,7 +156,7 @@ def run(archive,directory,probe=False):
                 for chosen in selected:
                     key=chosen['id'];hyp=lookup[key]
                     events=tuple((int(i),hyp['side']) for i in hyp['indices'] if test_start<=i<end)
-                    p=Strategy(sl=150,rr=3,trail=0,model='A',hold=240)
+                    p=Strategy(family=chosen['family'],sl=150,rr=3,trail=0,model='A',hold=240)
                     left,lb=collect(reference,alternate,events,p,cost,test_start,end)
                     right,rb=collect(fast,alternate,events,p,cost,test_start,end)
                     if left!=right or vars(lb)!=vars(rb):raise ValueError('clock execution mismatch')
