@@ -1,0 +1,20 @@
+{
+  "execution_rows": 120,
+  "all_execution_numerics_equal": true,
+  "all_45_paths_equal": true,
+  "all_clock_outputs_equal": true,
+  "all_train_statistics_equal": true,
+  "original_runtime": {
+    "cpu_seconds": 884.050825467,
+    "peak_rss_kib": 183072,
+    "seconds": 884.792692437999
+  },
+  "optimized_runtime": {
+    "cpu_seconds": 378.472022301,
+    "peak_rss_kib": 187468,
+    "seconds": 378.3878455260019
+  },
+  "original_source": "3ba0279",
+  "optimized_source": "bef0def",
+  "metadata_differences": "server-time labels and strategy.family metadata corrected; numerical Trade fields unchanged"
+}

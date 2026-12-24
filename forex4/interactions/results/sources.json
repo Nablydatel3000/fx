@@ -1,0 +1,36 @@
+{
+  "checked_at": "2026-12-24T13:55:14.025810+00:00",
+  "attempts": [
+    {
+      "id": "broker_official_help",
+      "url": "https://www.fxpro.com/help-section/faq/trading-platforms",
+      "error": "<urlopen error Tunnel connection failed: 403 Forbidden>",
+      "body_downloaded": false
+    },
+    {
+      "id": "crossref_metadata_licence",
+      "url": "https://www.crossref.org/documentation/retrieve-metadata/rest-api/rest-api-metadata-license-information/",
+      "error": "<urlopen error Tunnel connection failed: 403 Forbidden>",
+      "body_downloaded": false
+    },
+    {
+      "id": "authorised_preprint_channel",
+      "url": "https://arxiv.org/help/license",
+      "error": "<urlopen error Tunnel connection failed: 403 Forbidden>",
+      "body_downloaded": false
+    },
+    {
+      "id": "nber_original",
+      "url": "https://www.nber.org/papers/w8959",
+      "error": "<urlopen error Tunnel connection failed: 403 Forbidden>",
+      "body_downloaded": false
+    },
+    {
+      "id": "publisher_doi_landing",
+      "url": "https://doi.org/10.1016/j.jfineco.2011.11.003",
+      "error": "<urlopen error Tunnel connection failed: 403 Forbidden>",
+      "body_downloaded": false
+    }
+  ],
+  "policy": "No financial dataset or full paper retrieved from unverified licence source"
+}
