@@ -34,13 +34,17 @@ def build(directory):
     return binary
 
 
-def hits(binary, a, frame, side, output, maximum=2880):
+def hits(binary, a, frame, side, output, maximum=2880, price_only=False):
     indices = frame["indices"]
     n = len(a["utc"])
     m = len(indices)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         prefix = Path(tmp)
-        h, l, op, entry = quotes(a, indices, side, compact=True)
+        if price_only:
+            h, l = (a["high"], a["low"]) if side == 1 else (-a["low"], -a["high"])
+            entry = side * a["open"][indices]
+        else:
+            h, l, op, entry = quotes(a, indices, side, compact=True)
         for name, value in [
             ("high", h),
             ("low", l),

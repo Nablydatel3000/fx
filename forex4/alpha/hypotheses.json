@@ -162,7 +162,16 @@
       "causality": "completed bars and known calendar only; next available bar open is event entry",
       "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
       "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
-      "replication_status": "original methodology unavailable; local empirical test only"
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": -10.45821325648415,
+        "net_significant": 0,
+        "rows": 3912,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
     },
     {
       "id": "LOCAL-weekday",
@@ -182,7 +191,16 @@
       "causality": "completed bars and known calendar only; next available bar open is event entry",
       "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
       "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
-      "replication_status": "original methodology unavailable; local empirical test only"
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": -1.8617021276595744,
+        "net_significant": 0,
+        "rows": 1002,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
     },
     {
       "id": "LOCAL-month_position",
@@ -202,7 +220,16 @@
       "causality": "completed bars and known calendar only; next available bar open is event entry",
       "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
       "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
-      "replication_status": "original methodology unavailable; local empirical test only"
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": 142.4069264069264,
+        "net_significant": 0,
+        "rows": 648,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
     },
     {
       "id": "LOCAL-quarter_end",
@@ -222,7 +249,16 @@
       "causality": "completed bars and known calendar only; next available bar open is event entry",
       "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
       "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
-      "replication_status": "original methodology unavailable; local empirical test only"
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": 84.15,
+        "net_significant": 0,
+        "rows": 432,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
     },
     {
       "id": "LOCAL-momentum",
@@ -242,7 +278,16 @@
       "causality": "completed bars and known calendar only; next available bar open is event entry",
       "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
       "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
-      "replication_status": "original methodology unavailable; local empirical test only"
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": 102.11538461538461,
+        "net_significant": 0,
+        "rows": 1080,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
     },
     {
       "id": "LOCAL-deviation",
@@ -262,7 +307,16 @@
       "causality": "completed bars and known calendar only; next available bar open is event entry",
       "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
       "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
-      "replication_status": "original methodology unavailable; local empirical test only"
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": 95.40625,
+        "net_significant": 0,
+        "rows": 1080,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
     },
     {
       "id": "LOCAL-volatility",
@@ -280,7 +334,16 @@
       "causality": "completed bars and known calendar only; next available bar open is event entry",
       "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
       "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
-      "replication_status": "original methodology unavailable; local empirical test only"
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": 274.88235294117646,
+        "net_significant": 0,
+        "rows": 648,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
     },
     {
       "id": "LOCAL-spread",
@@ -300,7 +363,16 @@
       "causality": "completed bars and known calendar only; next available bar open is event entry",
       "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
       "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
-      "replication_status": "original methodology unavailable; local empirical test only"
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": -2.994186046511628,
+        "net_significant": 0,
+        "rows": 624,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
     },
     {
       "id": "LOCAL-fixing",
@@ -321,7 +393,16 @@
       "causality": "completed bars and known calendar only; next available bar open is event entry",
       "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
       "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
-      "replication_status": "original methodology unavailable; local empirical test only"
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": -11.544927536231883,
+        "net_significant": 0,
+        "rows": 504,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
     },
     {
       "id": "LOCAL-open_session",
@@ -341,7 +422,16 @@
       "causality": "completed bars and known calendar only; next available bar open is event entry",
       "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
       "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
-      "replication_status": "original methodology unavailable; local empirical test only"
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": 113.92307692307692,
+        "net_significant": 0,
+        "rows": 744,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
     },
     {
       "id": "LOCAL-acceleration",
@@ -361,7 +451,16 @@
       "causality": "completed bars and known calendar only; next available bar open is event entry",
       "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
       "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
-      "replication_status": "original methodology unavailable; local empirical test only"
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": 39.714285714285715,
+        "net_significant": 0,
+        "rows": 648,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
     },
     {
       "id": "LOCAL-streak",
@@ -381,7 +480,16 @@
       "causality": "completed bars and known calendar only; next available bar open is event entry",
       "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
       "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
-      "replication_status": "original methodology unavailable; local empirical test only"
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": 44.114285714285714,
+        "net_significant": 0,
+        "rows": 648,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
     },
     {
       "id": "LOCAL-activity",
@@ -401,7 +509,16 @@
       "causality": "completed bars and known calendar only; next available bar open is event entry",
       "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
       "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
-      "replication_status": "original methodology unavailable; local empirical test only"
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": 304.8,
+        "net_significant": 0,
+        "rows": 648,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
     },
     {
       "id": "PENDING-cross_market",

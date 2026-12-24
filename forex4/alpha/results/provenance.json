@@ -1,0 +1,21 @@
+{
+  "recorded_at": "2026-12-24T13:42:56.552919+00:00",
+  "python": "3.12.14",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "net_code_commit": "c1556c2bc2140c76907e5478da2d7038a714775f",
+  "price_code_hash": "8c27bf3e7baa4ebc9f2c2975509ec14c02b24e971071c09ddf3deba1d5139309",
+  "cgroup_snapshot": {
+    "cpu.max": "400000 100000",
+    "memory.max": "34359738368",
+    "memory.current": "1517785088",
+    "memory.peak": "1882906624",
+    "cpu.stat": "usage_usec 1550050660\nuser_usec 1460761451\nsystem_usec 89289209\nnice_usec 1249572185\nnr_periods 45661\nnr_throttled 5\nthrottled_usec 170600\nnr_bursts 0\nburst_usec 0"
+  },
+  "warnings": [
+    "cgroup snapshot is shared Cloud context, not isolated load-test measurement",
+    "RSS is not cgroup memory charge; target VPS quota not applied",
+    "no original paper verified; no independent new quote period tested"
+  ]
+}
