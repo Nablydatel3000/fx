@@ -131,7 +131,7 @@ server строки имели форматный +00:00 маркер, кото�
 ```bash
 # Экспорт не выполняет торговую оптимизацию. NEW_STATS отличается от CHECKPOINTS.
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 -B -m interactions.export_results \
- "$ARCHIVE" "$CHECKPOINTS" "$NEW_STATS" "$SOURCE_AUDIT_JSON" "$PROBE_OUTPUT"
+ "$ARCHIVE" "$CHECKPOINTS" "$NEW_STATS" "$SOURCE_AUDIT_JSON" "$PROBE_OUTPUT" --source-commit 3ba0279
 ```
 
 Полные20 кандидатов и все месяцы: [RESULTS_RU.md](RESULTS_RU.md), [results/](results/).

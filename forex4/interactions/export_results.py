@@ -7,7 +7,7 @@ from market import load,stamp
 from storage import identity
 from execution import Trade
 
-def export(archive,root,out,sources,probe_dir):
+def export(archive,root,out,sources,probe_dir,source_commit=None):
     root=Path(root);out=Path(out)
     if root.resolve()==out.resolve():raise ValueError('output must differ from checkpoint directory')
     out.mkdir(parents=True,exist_ok=True)
@@ -72,7 +72,7 @@ def export(archive,root,out,sources,probe_dir):
      train_statistics_reproduced=json.loads((root/'frozen-selection.json').read_text())==json.loads((Path(probe_dir)/'frozen-selection.json').read_text()),
      positive_net_base=sum(row['metrics']['net_cents']>0 for row in rows if row['scenario']=='base'),
      significant_net_base=sum(row.get('holm_execution',1)<.05 for row in rows),
-     source_code_commit='3ba0279',protocol_commit='f2aa5cb',corrected_ledger_note='Server fields are offset-free; UTC fields explicitly assumed. Raw 3ba0279 logs used +00 formatting marker for server fields; never interpret that marker as broker timezone confirmation.')
+     source_code_commit=source_commit,source_code_hash=r['manifest']['code'],protocol_commit='f2aa5cb',corrected_ledger_note='Server fields are offset-free; UTC fields explicitly assumed. Raw 3ba0279 logs used +00 formatting marker for server fields; never interpret that marker as broker timezone confirmation.')
     (out/'verification.json').write_text(json.dumps(summary,indent=2))
     for criterion,key in [('stability',lambda row:(row['metrics']['positive_full_months'],row['metrics']['net_cents'])),('profit',lambda row:row['metrics']['net_cents'])]:
      ranking=[row['id'] for row in sorted([row for row in rows if row['scenario']=='base'],key=key,reverse=True)]
@@ -81,5 +81,5 @@ def export(archive,root,out,sources,probe_dir):
 
 if __name__=='__main__':
     import argparse
-    p=argparse.ArgumentParser();p.add_argument('archive');p.add_argument('checkpoint_dir');p.add_argument('output_dir');p.add_argument('sources_json');p.add_argument('probe_dir')
-    a=p.parse_args();export(a.archive,a.checkpoint_dir,a.output_dir,a.sources_json,a.probe_dir)
+    p=argparse.ArgumentParser();p.add_argument('archive');p.add_argument('checkpoint_dir');p.add_argument('output_dir');p.add_argument('sources_json');p.add_argument('probe_dir');p.add_argument('--source-commit',help='optional provenance label; input manifest code hash remains authoritative')
+    a=p.parse_args();export(a.archive,a.checkpoint_dir,a.output_dir,a.sources_json,a.probe_dir,a.source_commit)
