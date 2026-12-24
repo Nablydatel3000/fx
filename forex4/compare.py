@@ -22,7 +22,7 @@ from storage import Store, identity, atomic_json
 from statistics_fx import holm
 from scipy.stats import binomtest
 
-BASE = Broker()
+BASE = Broker(daily_target=50)
 SCENARIOS = {
     "minimal": replace(BASE, commission=0, slip=0, swap_buy=0, swap_sell=0),
     "base": BASE,

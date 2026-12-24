@@ -42,7 +42,7 @@ def run(path, out):
     result = []
     for lev in (100, 200, 500):
         for spread in (None, 14, 18, 20, 25):
-            r = Broker(leverage=lev, fixed_spread=spread)
+            r = Broker(leverage=lev, fixed_spread=spread, daily_target=50)
             a, book = collect(reference, b, events, p, r, z)
             c, second = collect(fast, b, events, p, r, z)
             if a != c or (book.balance, book.targets, book.reason) != (

@@ -13,7 +13,15 @@ def bar(i, o=100000, h=None, l=None, s=0):
 
 
 P = Config(tf=1, sl=200, rr=2, model="C", carry=True, trail=100, once=False, width=24)
-R = Broker(commission=0, slip=0, min_stop=0, swap_buy=0, swap_sell=0, leverage=500)
+R = Broker(
+    daily_target=50,
+    commission=0,
+    slip=0,
+    min_stop=0,
+    swap_buy=0,
+    swap_sell=0,
+    leverage=500,
+)
 
 
 class Execution(unittest.TestCase):

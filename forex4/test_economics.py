@@ -17,7 +17,15 @@ from features import NAMES
 P = Config(
     tf=1, once=False, width=24, sl=200, rr=2, model="A", hold=2, carry=True, trail=100
 )
-R = Broker(leverage=500, commission=0, slip=0, min_stop=0, swap_buy=0, swap_sell=0)
+R = Broker(
+    daily_target=50,
+    leverage=500,
+    commission=0,
+    slip=0,
+    min_stop=0,
+    swap_buy=0,
+    swap_sell=0,
+)
 
 
 def bar(i, o=100000, h=None, l=None):

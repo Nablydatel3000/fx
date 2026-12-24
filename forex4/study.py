@@ -75,6 +75,7 @@ def sample(bars, broker):
 def run(path, directory, budget=6, broker_options=None):
     global STOP
     broker_options = {} if broker_options is None else dict(broker_options)
+    broker_options.setdefault("daily_target", 50)
     if "leverage" in broker_options:
         raise ValueError("verification uses leverage scenarios 100,200,500")
     if broker_options.get("fixed_spread") is not None:

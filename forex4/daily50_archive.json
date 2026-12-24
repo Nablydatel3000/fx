@@ -1,0 +1,22 @@
+{
+  "study": "Daily 50 preserved",
+  "source_commit": "6849f5f01ee420f2795e5949fd10107a212b029a",
+  "files": [
+    {
+      "name": "Forex4-Daily50-source-6849f5f.zip",
+      "bytes": 132563,
+      "sha256": "b8c8bb9fdafe57f99af5cbd165f61fd9867cd17818762527a1fa6f4ac4616a69"
+    },
+    {
+      "name": "Forex4-economic-audit.zip",
+      "bytes": 387243,
+      "sha256": "33dc7c3a5b7fa9a000b97ae003e5c47c1d1f67248807011fbf65453519ebef69"
+    },
+    {
+      "name": "Forex4-component-results.zip",
+      "bytes": 155631,
+      "sha256": "48308f87a123c1cde0cc258eb4dc3b5f79bbee578c365ef46bbea1caa8cae9ff"
+    }
+  ],
+  "note": "Original results retained outside Git; explicit daily_target=50 retains legacy execution behavior."
+}

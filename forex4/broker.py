@@ -14,7 +14,7 @@ class Broker:
     min_stop: int = 10
     fixed_spread: int | None = None
     deposit: int = 1000
-    daily_target: int = 50
+    daily_target: int | None = None
     confirmed: bool = False
 
     def __post_init__(self):
@@ -27,7 +27,6 @@ class Broker:
             self.swap_sell,
             self.min_stop,
             self.deposit,
-            self.daily_target,
         )
         if any(
             not isinstance(value, int) or isinstance(value, bool) for value in integers
@@ -42,7 +41,15 @@ class Broker:
             self.leverage <= 0
             or not 0 < self.stopout_ppm <= 1000000
             or min(self.commission, self.slip, self.min_stop) < 0
-            or min(self.deposit, self.daily_target) <= 0
+            or self.deposit <= 0
+            or (
+                self.daily_target is not None
+                and (
+                    not isinstance(self.daily_target, int)
+                    or isinstance(self.daily_target, bool)
+                    or self.daily_target <= 0
+                )
+            )
         ):
             raise ValueError("invalid broker scenario")
         if self.fixed_spread is not None and self.fixed_spread < 0:
@@ -69,6 +76,11 @@ class Book:
         self.drawdown = 0
         self.max_margin = 0.0
         self.min_level = None
+        self.required_capital_cents = 0
+        self.month_equity = {}
+        self.last_equity = r.deposit
+        self._clock_day = None
+        self._month = None
 
     def roll(self, day):
         if self.day != day:
@@ -83,6 +95,14 @@ class Book:
         self.entry_attempts += 1
         # Full round-turn cost and immediate liquidation slippage reserved.
         equity = self.balance - spread - self.r.commission - 2 * self.r.slip
+        required = (
+            (bid + self.r.leverage - 1) // self.r.leverage
+            - (self.balance - self.r.deposit)
+            + spread
+            + self.r.commission
+            + 2 * self.r.slip
+        )
+        self.required_capital_cents = max(self.required_capital_cents, required)
         if equity * self.r.leverage < bid or equity <= 0:
             self.stopped = True
             self.reason = "margin_rejected"
@@ -90,11 +110,31 @@ class Book:
             return False
         return True
 
+    def clock(self, utc, server):
+        day = server // 1440
+        if day != self._clock_day:
+            from datetime import datetime, timezone
+
+            self._month = datetime.fromtimestamp(server * 60, timezone.utc).strftime(
+                "%Y-%m"
+            )
+            self._clock_day = day
+        self.month_equity[self._month] = self.last_equity
+
     def mark(self, bid, net):
         equity = self.balance + net
         self.peak = max(self.peak, equity)
         self.minimum = min(self.minimum, equity)
         self.drawdown = max(self.drawdown, self.peak - equity)
+        self.required_capital_cents = max(
+            self.required_capital_cents,
+            bid * self.r.stopout_ppm // (self.r.leverage * 1000000)
+            - (equity - self.r.deposit)
+            + 1,
+        )
+        self.last_equity = equity
+        if self._month is not None:
+            self.month_equity[self._month] = equity
         margin = bid / self.r.leverage
         self.max_margin = max(self.max_margin, margin)
         level = equity / margin if margin else 0
@@ -108,16 +148,26 @@ class Book:
         ) // (k - side * self.r.stopout_ppm)
 
     def remaining(self):
-        return self.baseline + self.r.daily_target - self.balance
+        return (
+            float("inf")
+            if self.r.daily_target is None
+            else self.baseline + self.r.daily_target - self.balance
+        )
 
     def close(self, net, reason):
         self.balance += net
         self.previous_equity = self.balance
+        self.last_equity = self.balance
+        if self._month is not None:
+            self.month_equity[self._month] = self.balance
         if reason == "stopout":
             self.stopouts += 1
         if reason == "stopout" or self.balance <= 0:
             self.stopped = True
             self.reason = "stopout" if reason == "stopout" else "ruin"
-        if self.balance - self.baseline >= self.r.daily_target:
+        if (
+            self.r.daily_target is not None
+            and self.balance - self.baseline >= self.r.daily_target
+        ):
             self.blocked = True
             self.targets += 1

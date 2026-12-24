@@ -1,5 +1,6 @@
 from typing import NamedTuple
 from broker import Broker, Book
+from strategy import second_trigger, second_distance
 from dataclasses import dataclass
 
 
@@ -63,6 +64,7 @@ def reference(b, events, p, r=Broker(), a=0, z=None, policy=None):
             swap = 0
             low = high = 0
             previous = today
+        book.clock(t, m)
         for date in range(previous, today):
             weekday = (date + 3) % 7
             if weekday < 5:
@@ -159,10 +161,10 @@ def reference(b, events, p, r=Broker(), a=0, z=None, policy=None):
                     if i == z - 1:
                         reason, target = "boundary", close
                     elif p.trail and (favorable - price) * d >= p.trail:
-                        if (favorable - price) * d >= 2 * p.trail:
+                        if (favorable - price) * d >= second_trigger(p):
                             second = True
                         proposed = favorable - d * (
-                            p.trail * 3 // 5 if second else p.trail
+                            second_distance(p) if second else p.trail
                         )
                         if (proposed - sl) * d > 0 and (close - proposed) * d >= max(
                             1, r.min_stop
@@ -243,6 +245,7 @@ def fast(b, events, p, r=Broker(), a=0, z=None, mark=None, policy=None):
             mark(start, 0, entry, "entry")
         for j in range(i, end):
             t, m, o, h, l, c, s = b[j]
+            book.clock(t, m)
             book.roll(m // 1440)
             if r.fixed_spread != None:
                 s = r.fixed_spread
@@ -327,8 +330,8 @@ def fast(b, events, p, r=Broker(), a=0, z=None, mark=None, policy=None):
                         if mark:
                             mark(t, d * (c - base) - fee, c + entry - base, "close")
                         if p.trail and best >= p.trail:
-                            stage = max(stage, min(2, best // p.trail))
-                            new = best - (p.trail if stage == 1 else 3 * p.trail // 5)
+                            stage = max(stage, 2 if best >= second_trigger(p) else 1)
+                            new = best - (p.trail if stage == 1 else second_distance(p))
                             if stop < new <= d * (c - base) - max(r.min_stop, 1):
                                 history.append((t, entry + d * new))
                                 stop = new
