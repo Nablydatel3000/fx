@@ -44,3 +44,7 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 nice -n 19 python3 -B monthly_research.
 ## Daily 50 сохранён
 
 Старые результаты остаются в прежних каталогах и архивах. Коммит 6849f5f и архив Forex4-Daily50-source-6849f5f.zip сохраняют исходники прежнего исследования. Хеши находятся в daily50_archive.json. [Историческое описание](README_DAILY50_RU.md), [первый прогон](RESULTS_RU.md) и [экономический аудит Daily 50](ECONOMIC_AUDIT_RU.md) остаются доступными. Старые entry points study.py, compare.py и verify_real.py явно задают daily_target=50. Это отдельный исторический режим. В новом monthly_research.py дневная цель отключена. Прототип account.py также оставлен только для воспроизведения Daily 50.
+
+Alpha Discovery теперь отделён от конструктора сделок: [описание и запуск](alpha/README_RU.md),
+[фактические результаты](alpha/ALPHA_RESULTS_RU.md), [научные источники и ограничения](alpha/DATA_SOURCES_RU.md).
+Daily 50 и Monthly Profitability сохранены как отдельные исследования.
