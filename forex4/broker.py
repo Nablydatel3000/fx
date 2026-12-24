@@ -60,6 +60,10 @@ class Book:
         self.reason = None
         self.previous_equity = r.deposit
         self.targets = 0
+        self.margin_rejections = 0
+        self.stopouts = 0
+        self.entry_attempts = 0
+        self.blocked_entries = 0
         self.peak = r.deposit
         self.minimum = r.deposit
         self.drawdown = 0
@@ -74,12 +78,15 @@ class Book:
 
     def enter(self, bid, spread):
         if self.stopped or self.blocked:
+            self.blocked_entries += 1
             return False
+        self.entry_attempts += 1
         # Full round-turn cost and immediate liquidation slippage reserved.
         equity = self.balance - spread - self.r.commission - 2 * self.r.slip
         if equity * self.r.leverage < bid or equity <= 0:
             self.stopped = True
             self.reason = "margin_rejected"
+            self.margin_rejections += 1
             return False
         return True
 
@@ -106,6 +113,8 @@ class Book:
     def close(self, net, reason):
         self.balance += net
         self.previous_equity = self.balance
+        if reason == "stopout":
+            self.stopouts += 1
         if reason == "stopout" or self.balance <= 0:
             self.stopped = True
             self.reason = "stopout" if reason == "stopout" else "ruin"

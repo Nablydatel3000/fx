@@ -11,9 +11,12 @@ from features import Regimes, smc_signals, NAMES
 
 
 class Models:
-    def __init__(self, seed=41, depth=2, iterations=32):
+    def __init__(self, seed=41, depth=2, iterations=32, side=1):
         if depth not in (1, 2, 3) or not 1 <= iterations <= 64:
             raise ValueError("model resource budget")
+        if side not in (-1, 1):
+            raise ValueError("side")
+        self.side = side
         self.seed = seed
         self.depth = depth
         self.iterations = iterations
@@ -89,7 +92,7 @@ class Models:
                 else current
             )
             next_reward.append(estimate)
-        smc = 0.5 + 0.1 * np.sign(smc_signals(X).sum(axis=1))
+        smc = 0.5 + 0.1 * self.side * np.sign(smc_signals(X).sum(axis=1))
         return np.column_stack((a, b, np.asarray(next_reward), smc))
 
 

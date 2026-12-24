@@ -8,7 +8,7 @@ from sklearn.gaussian_process.kernels import Matern, WhiteKernel
 from threadpoolctl import threadpool_limits
 
 
-def optimize(store, objective, space, budget=12, seed=41):
+def optimize(store, objective, space, budget=12, seed=41, rank_field=None):
     if not 1 <= budget <= 64:
         raise ValueError("explicit finite stage budget 1..64 required")
     names = sorted(space)
@@ -17,6 +17,7 @@ def optimize(store, objective, space, budget=12, seed=41):
     X = []
     scores = []
     configs = []
+    ranks = []
     for step in range(budget):
         proposals = []
         vectors = []
@@ -58,11 +59,23 @@ def optimize(store, objective, space, budget=12, seed=41):
             store.save(config, score, body)
         else:
             score, body = cached
+        if rank_field is not None:
+            ranks.append(tuple(body[rank_field]))
         X.append(vector)
         scores.append(score)
         configs.append(config)
+        if rank_field is not None:
+            order = sorted(set(ranks))
+            scores = [float(order.index(item)) for item in ranks]
     if not configs:
         raise ValueError("no trials")
-    return configs[int(np.argmax(scores))], dict(
-        trials=len(configs), best_train_score=max(scores)
+    best = (
+        max(range(len(configs)), key=lambda i: ranks[i])
+        if rank_field is not None
+        else int(np.argmax(scores))
+    )
+    return configs[best], dict(
+        trials=len(configs),
+        best_train_score=scores[best],
+        best_training_rank=list(ranks[best]) if rank_field is not None else None,
     )

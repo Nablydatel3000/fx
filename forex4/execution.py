@@ -22,7 +22,7 @@ class Trade(NamedTuple):
     mfe: int
 
 
-def reference(b, events, p, r=Broker(), a=0, z=None):
+def reference(b, events, p, r=Broker(), a=0, z=None, policy=None):
     """Chronological, absolute Bid/Ask levels."""
     z = len(b) if z is None else z
     book = Book(r)
@@ -34,14 +34,18 @@ def reference(b, events, p, r=Broker(), a=0, z=None):
         t, m, o, h, l, c, s = b[i]
         if r.fixed_spread is not None:
             s = r.fixed_spread
-        today = m // 1440
-        book.roll(today)
         if book.stopped:
             break
+        today = m // 1440
+        book.roll(today)
         while next_i < i:
             next_i, direction = next(orders, (z, 0))
         if not active:
-            if i != next_i or (not p.carry and m % 1440 >= 1410):
+            if i != next_i:
+                continue
+            if policy is not None:
+                p = policy(i, direction)
+            if not p.carry and m % 1440 >= 1410:
                 continue
             if p.sl < s + r.min_stop + r.slip:
                 continue
@@ -199,10 +203,12 @@ def reference(b, events, p, r=Broker(), a=0, z=None):
                 high,
             )
             active = False
+    if not book.stopped and z > a:
+        book.roll(b[z - 1][1] // 1440)
     return book
 
 
-def fast(b, events, p, r=Broker(), a=0, z=None, mark=None):
+def fast(b, events, p, r=Broker(), a=0, z=None, mark=None, policy=None):
     """Sparse event loop, signed distances from fill. mark(t,net,quote,phase)."""
     end = len(b) if z is None else z
     book = Book(r)
@@ -213,6 +219,8 @@ def fast(b, events, p, r=Broker(), a=0, z=None, mark=None):
             break
         if i <= used or i >= end:
             continue
+        if policy is not None:
+            p = policy(i, d)
         start, local, op, _, _, _, sp = b[i]
         spread = sp if r.fixed_spread is None else r.fixed_spread
         date = local // 1440
@@ -354,6 +362,8 @@ def fast(b, events, p, r=Broker(), a=0, z=None, mark=None):
                 used = j
                 break
 
+    if not book.stopped and end > a:
+        book.roll(b[end - 1][1] // 1440)
     return book
 
 
