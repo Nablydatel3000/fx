@@ -1,0 +1,114 @@
+"""Explicit USD scenario. A price point at 0.01 EURUSD lot is one US cent."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Broker:
+    leverage: int = 200
+    stopout_ppm: int = 500000
+    commission: int = 8
+    slip: int = 2
+    swap_buy: int = 5
+    swap_sell: int = 5
+    min_stop: int = 10
+    fixed_spread: int | None = None
+    deposit: int = 1000
+    daily_target: int = 50
+    confirmed: bool = False
+
+    def __post_init__(self):
+        integers = (
+            self.leverage,
+            self.stopout_ppm,
+            self.commission,
+            self.slip,
+            self.swap_buy,
+            self.swap_sell,
+            self.min_stop,
+            self.deposit,
+            self.daily_target,
+        )
+        if any(
+            not isinstance(value, int) or isinstance(value, bool) for value in integers
+        ):
+            raise ValueError("integer cents and points required")
+        if self.fixed_spread is not None and (
+            not isinstance(self.fixed_spread, int)
+            or isinstance(self.fixed_spread, bool)
+        ):
+            raise ValueError("integer spread points required")
+        if (
+            self.leverage <= 0
+            or not 0 < self.stopout_ppm <= 1000000
+            or min(self.commission, self.slip, self.min_stop) < 0
+            or min(self.deposit, self.daily_target) <= 0
+        ):
+            raise ValueError("invalid broker scenario")
+        if self.fixed_spread is not None and self.fixed_spread < 0:
+            raise ValueError("spread")
+
+
+class Book:
+    def __init__(self, r):
+        self.r = r
+        self.balance = r.deposit
+        self.day = None
+        self.baseline = r.deposit
+        self.blocked = False
+        self.stopped = False
+        self.reason = None
+        self.previous_equity = r.deposit
+        self.targets = 0
+        self.peak = r.deposit
+        self.minimum = r.deposit
+        self.drawdown = 0
+        self.max_margin = 0.0
+        self.min_level = None
+
+    def roll(self, day):
+        if self.day != day:
+            self.day = day
+            self.baseline = self.previous_equity
+            self.blocked = False
+
+    def enter(self, bid, spread):
+        if self.stopped or self.blocked:
+            return False
+        # Full round-turn cost and immediate liquidation slippage reserved.
+        equity = self.balance - spread - self.r.commission - 2 * self.r.slip
+        if equity * self.r.leverage < bid or equity <= 0:
+            self.stopped = True
+            self.reason = "margin_rejected"
+            return False
+        return True
+
+    def mark(self, bid, net):
+        equity = self.balance + net
+        self.peak = max(self.peak, equity)
+        self.minimum = min(self.minimum, equity)
+        self.drawdown = max(self.drawdown, self.peak - equity)
+        margin = bid / self.r.leverage
+        self.max_margin = max(self.max_margin, margin)
+        level = equity / margin if margin else 0
+        self.min_level = level if self.min_level is None else min(level, self.min_level)
+
+    def boundary(self, entry, side, ask_offset, fee):
+        # Largest signed integer movement with equity <= stop-out margin.
+        k = self.r.leverage * 1000000
+        return (
+            (entry - ask_offset) * self.r.stopout_ppm - (self.balance - fee) * k
+        ) // (k - side * self.r.stopout_ppm)
+
+    def remaining(self):
+        return self.baseline + self.r.daily_target - self.balance
+
+    def close(self, net, reason):
+        self.balance += net
+        self.previous_equity = self.balance
+        if reason == "stopout" or self.balance <= 0:
+            self.stopped = True
+            self.reason = "stopout" if reason == "stopout" else "ruin"
+        if self.balance - self.baseline >= self.r.daily_target:
+            self.blocked = True
+            self.targets += 1
