@@ -1,0 +1,26 @@
+{
+  "active_direction": "restoration and exit management",
+  "paused": [
+    "Alpha Discovery",
+    "Interactions",
+    "Cross-Market",
+    "Macro"
+  ],
+  "preserve_previous_results": true,
+  "recovered_local": [
+    "B specification implementation, original MT5 identity unverified",
+    "Forex4 momentum-0",
+    "Forex4 momentum-1",
+    "Forex4 mean-1"
+  ],
+  "missing_sources": [
+    "/opt/forex-momentum/results.csv",
+    "/opt/forex-momentum/check.py",
+    "/opt/forex-mega-v2/research.sqlite",
+    "Original Adaptive Pullback v1 MQ5/SET/tester report",
+    "Forex1-3 original configs and result provenance"
+  ],
+  "vps_connected": false,
+  "merge": false,
+  "installation": false
+}

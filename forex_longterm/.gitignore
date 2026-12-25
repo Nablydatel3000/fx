@@ -1,0 +1,6 @@
+*
+!*.py
+!*.md
+!*.sh
+!*.service
+!.gitignore

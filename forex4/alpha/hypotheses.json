@@ -1,0 +1,563 @@
+{
+  "sources": [
+    {
+      "id": "macro_nber",
+      "url": "https://www.nber.org/papers/w8959",
+      "error": "URLError: <urlopen error Tunnel connection failed: 403 Forbidden>",
+      "candidate_title": "Micro Effects of Macro Announcements: Real-Time Price Discovery in Foreign Exchange",
+      "candidate_authors": [
+        "Andersen",
+        "Bollerslev",
+        "Diebold",
+        "Vega"
+      ],
+      "candidate_venue": "NBER candidate; journal/version/year must be checked",
+      "verification": "blocked_403_original_not_read",
+      "bibliography_verified": false,
+      "methodology_verified": false,
+      "sample_period_verified": false,
+      "trading_costs_verified": false,
+      "data_licence_verified": false,
+      "replication": "not_performed",
+      "retail_transferability": "not_established"
+    },
+    {
+      "id": "intraday_snb",
+      "url": "https://www.snb.ch/en/publications/research/working-papers/2009/working_paper_2009_04",
+      "error": "URLError: <urlopen error Tunnel connection failed: 403 Forbidden>",
+      "candidate_title": null,
+      "candidate_authors": [],
+      "candidate_venue": "SNB URL candidate only; correspondence to intraday FX paper is unverified",
+      "verification": "blocked_403_original_not_read",
+      "bibliography_verified": false,
+      "methodology_verified": false,
+      "sample_period_verified": false,
+      "trading_costs_verified": false,
+      "data_licence_verified": false,
+      "replication": "not_performed",
+      "retail_transferability": "not_established"
+    },
+    {
+      "id": "momentum_aqr",
+      "url": "https://www.aqr.com/Insights/Research/Journal-Article/Time-Series-Momentum",
+      "error": "URLError: <urlopen error Tunnel connection failed: 403 Forbidden>",
+      "candidate_title": "Time Series Momentum",
+      "candidate_authors": [
+        "Moskowitz",
+        "Ooi",
+        "Pedersen"
+      ],
+      "candidate_venue": "Journal of Financial Economics candidate, original not read",
+      "verification": "blocked_403_original_not_read",
+      "bibliography_verified": false,
+      "methodology_verified": false,
+      "sample_period_verified": false,
+      "trading_costs_verified": false,
+      "data_licence_verified": false,
+      "replication": "not_performed",
+      "retail_transferability": "not_established"
+    },
+    {
+      "id": "value_momentum_aqr",
+      "url": "https://www.aqr.com/Insights/Research/Journal-Article/Value-and-Momentum-Everywhere",
+      "error": "URLError: <urlopen error Tunnel connection failed: 403 Forbidden>",
+      "candidate_title": "Value and Momentum Everywhere",
+      "candidate_authors": [
+        "Asness",
+        "Moskowitz",
+        "Pedersen"
+      ],
+      "candidate_venue": "Journal of Finance candidate, original not read",
+      "verification": "blocked_403_original_not_read",
+      "bibliography_verified": false,
+      "methodology_verified": false,
+      "sample_period_verified": false,
+      "trading_costs_verified": false,
+      "data_licence_verified": false,
+      "replication": "not_performed",
+      "retail_transferability": "not_established"
+    },
+    {
+      "id": "micro_bis",
+      "url": "https://www.bis.org/publ/qtrpdf/r_qt1912g.htm",
+      "error": "URLError: <urlopen error Tunnel connection failed: 403 Forbidden>",
+      "candidate_title": "FX trade execution: complex and highly fragmented",
+      "candidate_authors": [],
+      "candidate_venue": "BIS Quarterly Review candidate",
+      "verification": "blocked_403_original_not_read",
+      "bibliography_verified": false,
+      "methodology_verified": false,
+      "sample_period_verified": false,
+      "trading_costs_verified": false,
+      "data_licence_verified": false,
+      "replication": "not_performed",
+      "retail_transferability": "not_established"
+    },
+    {
+      "id": "macro_fed",
+      "url": "https://www.federalreserve.gov/pubs/ifdp/2004/823/ifdp823.pdf",
+      "error": "URLError: <urlopen error Tunnel connection failed: 403 Forbidden>",
+      "candidate_title": null,
+      "candidate_authors": [],
+      "candidate_venue": "IFDP 823 URL candidate; title, authors and version not verified",
+      "verification": "blocked_403_original_not_read",
+      "bibliography_verified": false,
+      "methodology_verified": false,
+      "sample_period_verified": false,
+      "trading_costs_verified": false,
+      "data_licence_verified": false,
+      "replication": "not_performed",
+      "retail_transferability": "not_established"
+    },
+    {
+      "id": "ecb_data",
+      "url": "https://data.ecb.europa.eu/help/data-api",
+      "error": "URLError: <urlopen error Tunnel connection failed: 403 Forbidden>",
+      "candidate_title": null,
+      "candidate_authors": [],
+      "candidate_venue": "data API documentation, not an alpha paper",
+      "verification": "blocked_403_original_not_read",
+      "bibliography_verified": false,
+      "methodology_verified": false,
+      "sample_period_verified": false,
+      "trading_costs_verified": false,
+      "data_licence_verified": false,
+      "replication": "not_performed",
+      "retail_transferability": "not_established"
+    },
+    {
+      "id": "boc_data",
+      "url": "https://www.bankofcanada.ca/valet/docs",
+      "error": "URLError: <urlopen error Tunnel connection failed: 403 Forbidden>",
+      "candidate_title": null,
+      "candidate_authors": [],
+      "candidate_venue": "Valet documentation, not an alpha paper",
+      "verification": "blocked_403_original_not_read",
+      "bibliography_verified": false,
+      "methodology_verified": false,
+      "sample_period_verified": false,
+      "trading_costs_verified": false,
+      "data_licence_verified": false,
+      "replication": "not_performed",
+      "retail_transferability": "not_established"
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "LOCAL-hour",
+      "family": "hour",
+      "economic_rationale": "Inventory/liquidity may vary by hour",
+      "definition": "24 server-hour states; Helsinki timezone is an assumption",
+      "source_candidates": [
+        "intraday_snb",
+        "micro_bis"
+      ],
+      "origin": "local proxy hypothesis, not a reproduction of named paper",
+      "required_data": [
+        "EURUSD Bid OHLC",
+        "representative spread",
+        "server clock",
+        "tick count"
+      ],
+      "causality": "completed bars and known calendar only; next available bar open is event entry",
+      "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
+      "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": -10.45821325648415,
+        "net_significant": 0,
+        "rows": 3912,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
+    },
+    {
+      "id": "LOCAL-weekday",
+      "family": "weekday",
+      "economic_rationale": "Weekly funding and activity cycle",
+      "definition": "Mon-Sun known at decision; weekend states only if observed",
+      "source_candidates": [
+        "intraday_snb"
+      ],
+      "origin": "local proxy hypothesis, not a reproduction of named paper",
+      "required_data": [
+        "EURUSD Bid OHLC",
+        "representative spread",
+        "server clock",
+        "tick count"
+      ],
+      "causality": "completed bars and known calendar only; next available bar open is event entry",
+      "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
+      "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": -1.8617021276595744,
+        "net_significant": 0,
+        "rows": 1002,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
+    },
+    {
+      "id": "LOCAL-month_position",
+      "family": "month_position",
+      "economic_rationale": "Calendar rebalancing pressure",
+      "definition": "First/last three calendar days vs middle, not business days",
+      "source_candidates": [
+        "intraday_snb"
+      ],
+      "origin": "local proxy hypothesis, not a reproduction of named paper",
+      "required_data": [
+        "EURUSD Bid OHLC",
+        "representative spread",
+        "server clock",
+        "tick count"
+      ],
+      "causality": "completed bars and known calendar only; next available bar open is event entry",
+      "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
+      "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": 142.4069264069264,
+        "net_significant": 0,
+        "rows": 648,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
+    },
+    {
+      "id": "LOCAL-quarter_end",
+      "family": "quarter_end",
+      "economic_rationale": "Quarter-end funding/rebalancing",
+      "definition": "Last three calendar days of quarter-end month vs rest",
+      "source_candidates": [
+        "micro_bis"
+      ],
+      "origin": "local proxy hypothesis, not a reproduction of named paper",
+      "required_data": [
+        "EURUSD Bid OHLC",
+        "representative spread",
+        "server clock",
+        "tick count"
+      ],
+      "causality": "completed bars and known calendar only; next available bar open is event entry",
+      "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
+      "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": 84.15,
+        "net_significant": 0,
+        "rows": 432,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
+    },
+    {
+      "id": "LOCAL-momentum",
+      "family": "momentum",
+      "economic_rationale": "Underreaction or persistent demand",
+      "definition": "One completed-bar return / prior20-bar high-low mean; 5 bins",
+      "source_candidates": [
+        "momentum_aqr"
+      ],
+      "origin": "local proxy hypothesis, not a reproduction of named paper",
+      "required_data": [
+        "EURUSD Bid OHLC",
+        "representative spread",
+        "server clock",
+        "tick count"
+      ],
+      "causality": "completed bars and known calendar only; next available bar open is event entry",
+      "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
+      "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": 102.11538461538461,
+        "net_significant": 0,
+        "rows": 1080,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
+    },
+    {
+      "id": "LOCAL-deviation",
+      "family": "deviation",
+      "economic_rationale": "Transitory inventory/liquidity dislocation",
+      "definition": "Close deviation from previous20 closes / previous20 SD; 5 bins; price reversal is NOT fundamental value",
+      "source_candidates": [
+        "value_momentum_aqr"
+      ],
+      "origin": "local proxy hypothesis, not a reproduction of named paper",
+      "required_data": [
+        "EURUSD Bid OHLC",
+        "representative spread",
+        "server clock",
+        "tick count"
+      ],
+      "causality": "completed bars and known calendar only; next available bar open is event entry",
+      "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
+      "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": 95.40625,
+        "net_significant": 0,
+        "rows": 1080,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
+    },
+    {
+      "id": "LOCAL-volatility",
+      "family": "volatility",
+      "economic_rationale": "Volatility clustering/regime transitions",
+      "definition": "Completed-bar range / previous20 mean range; 3 bins",
+      "source_candidates": [],
+      "origin": "local proxy hypothesis, not a reproduction of named paper",
+      "required_data": [
+        "EURUSD Bid OHLC",
+        "representative spread",
+        "server clock",
+        "tick count"
+      ],
+      "causality": "completed bars and known calendar only; next available bar open is event entry",
+      "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
+      "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": 274.88235294117646,
+        "net_significant": 0,
+        "rows": 648,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
+    },
+    {
+      "id": "LOCAL-spread",
+      "family": "spread",
+      "economic_rationale": "Transaction-cost and liquidity-state dependence",
+      "definition": "Previous closed M1 spread <15 /15-20/>=21; no future quote",
+      "source_candidates": [
+        "micro_bis"
+      ],
+      "origin": "local proxy hypothesis, not a reproduction of named paper",
+      "required_data": [
+        "EURUSD Bid OHLC",
+        "representative spread",
+        "server clock",
+        "tick count"
+      ],
+      "causality": "completed bars and known calendar only; next available bar open is event entry",
+      "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
+      "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": -2.994186046511628,
+        "net_significant": 0,
+        "rows": 624,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
+    },
+    {
+      "id": "LOCAL-fixing",
+      "family": "fixing",
+      "economic_rationale": "Benchmark-linked liquidity window",
+      "definition": "London 15:30-16:00 /16:00-16:30/rest, weekdays",
+      "source_candidates": [
+        "intraday_snb",
+        "micro_bis"
+      ],
+      "origin": "local proxy hypothesis, not a reproduction of named paper",
+      "required_data": [
+        "EURUSD Bid OHLC",
+        "representative spread",
+        "server clock",
+        "tick count"
+      ],
+      "causality": "completed bars and known calendar only; next available bar open is event entry",
+      "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
+      "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": -11.544927536231883,
+        "net_significant": 0,
+        "rows": 504,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
+    },
+    {
+      "id": "LOCAL-open_session",
+      "family": "open_session",
+      "economic_rationale": "Changes in participant composition",
+      "definition": "London08-09, else NY08-09, else London13-16 overlap proxy, else rest",
+      "source_candidates": [
+        "intraday_snb"
+      ],
+      "origin": "local proxy hypothesis, not a reproduction of named paper",
+      "required_data": [
+        "EURUSD Bid OHLC",
+        "representative spread",
+        "server clock",
+        "tick count"
+      ],
+      "causality": "completed bars and known calendar only; next available bar open is event entry",
+      "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
+      "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": 113.92307692307692,
+        "net_significant": 0,
+        "rows": 744,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
+    },
+    {
+      "id": "LOCAL-acceleration",
+      "family": "acceleration",
+      "economic_rationale": "Increasing/decreasing price pressure",
+      "definition": "Difference of last two completed-bar returns / prior range; 3 bins",
+      "source_candidates": [
+        "momentum_aqr"
+      ],
+      "origin": "local proxy hypothesis, not a reproduction of named paper",
+      "required_data": [
+        "EURUSD Bid OHLC",
+        "representative spread",
+        "server clock",
+        "tick count"
+      ],
+      "causality": "completed bars and known calendar only; next available bar open is event entry",
+      "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
+      "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": 39.714285714285715,
+        "net_significant": 0,
+        "rows": 648,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
+    },
+    {
+      "id": "LOCAL-streak",
+      "family": "streak",
+      "economic_rationale": "Directional persistence or exhaustion",
+      "definition": "Three completed-bar changes all negative/all positive/other",
+      "source_candidates": [
+        "momentum_aqr"
+      ],
+      "origin": "local proxy hypothesis, not a reproduction of named paper",
+      "required_data": [
+        "EURUSD Bid OHLC",
+        "representative spread",
+        "server clock",
+        "tick count"
+      ],
+      "causality": "completed bars and known calendar only; next available bar open is event entry",
+      "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
+      "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": 44.114285714285714,
+        "net_significant": 0,
+        "rows": 648,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
+    },
+    {
+      "id": "LOCAL-activity",
+      "family": "activity",
+      "economic_rationale": "Quote-update activity proxies information arrival",
+      "definition": "Completed-bar TICKVOL / previous20 mean; quote count is NOT signed order flow",
+      "source_candidates": [
+        "micro_bis"
+      ],
+      "origin": "local proxy hypothesis, not a reproduction of named paper",
+      "required_data": [
+        "EURUSD Bid OHLC",
+        "representative spread",
+        "server clock",
+        "tick count"
+      ],
+      "causality": "completed bars and known calendar only; next available bar open is event entry",
+      "evaluated_by": "discovery.py: all declared TF, directions, horizons and levels",
+      "result_location": "ALPHA_RESULTS_RU.md and effects-summary.csv",
+      "replication_status": "original methodology unavailable; local empirical test only",
+      "local_empirical_result": {
+        "best_mean": 304.8,
+        "net_significant": 0,
+        "rows": 648,
+        "status": "completed",
+        "note": "best_mean may have insufficient support; not an approved edge",
+        "code_commit": "c1556c2",
+        "accepted_trade_candidates": 0
+      }
+    },
+    {
+      "id": "PENDING-cross_market",
+      "required_data": [
+        "GBPUSD",
+        "USDJPY",
+        "USDCHF",
+        "EURGBP",
+        "EURJPY",
+        "AUDUSD",
+        "USDCAD",
+        "DXY",
+        "XAUUSD"
+      ],
+      "status": "not_tested",
+      "reason": "missing synchronized licensed data"
+    },
+    {
+      "id": "PENDING-macro",
+      "required_data": [
+        "initial CPI",
+        "initial NFP",
+        "Fed/ECB decisions",
+        "initial PMI",
+        "actual publication/availability timestamps"
+      ],
+      "status": "not_tested",
+      "reason": "missing synchronized licensed data"
+    },
+    {
+      "id": "PENDING-unknown_ml",
+      "required_data": [
+        "causal features",
+        "chronological train/validation",
+        "untouched new final quotes"
+      ],
+      "status": "not_tested",
+      "reason": "no demonstrated gain over simple controls; no ML performance claim"
+    }
+  ],
+  "scope": "Finite mechanistic first stage. Extend on train evidence only; not exhaustive of all alpha."
+}

@@ -1,0 +1,39 @@
+{
+  "60/1/120/hour/0": {
+    "interval": [
+      -39.365838888125346,
+      -25.221762974852865
+    ],
+    "block_days": 5,
+    "repeats": 999,
+    "seed": 41
+  },
+  "1/1/60/deviation/0": {
+    "interval": [
+      -25.940987511200444,
+      -22.243729699986712
+    ],
+    "block_days": 5,
+    "repeats": 999,
+    "seed": 41
+  },
+  "1/-1/60/deviation/4": {
+    "interval": [
+      -26.735148722918016,
+      -22.94796439261892
+    ],
+    "block_days": 5,
+    "repeats": 999,
+    "seed": 41
+  },
+  "240/-1/2880/deviation/3": {
+    "interval": [
+      -46.749554263565884,
+      198.41435672514615
+    ],
+    "block_days": 5,
+    "repeats": 999,
+    "seed": 41
+  },
+  "scope": "post-hoc diagnostic checks; not a new independent or multiplicity-adjusted test"
+}

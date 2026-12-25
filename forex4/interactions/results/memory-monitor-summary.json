@@ -1,0 +1,33 @@
+{
+  "scope": "sampled process RSS and shared Cloud cgroup; NOT isolated 350M test",
+  "peak_sampled_rss_kib": 187624,
+  "peak_process_hwm_kib": 187624,
+  "shared_cgroup_current_range": [
+    1467301888,
+    1532235776
+  ],
+  "first_sample": {
+    "utc": "2026-12-24T14:13:05.972351+00:00",
+    "rss_kib": 121012,
+    "hwm_kib": 148108,
+    "shared_cgroup_current": 1503604736,
+    "shared_charge_components": {
+      "anon": 186966016,
+      "file": 1249906688,
+      "kernel": 66224128,
+      "shmem": 262144
+    }
+  },
+  "last_sample": {
+    "utc": "2026-12-24T14:18:31.293813+00:00",
+    "rss_kib": 187624,
+    "hwm_kib": 187624,
+    "shared_cgroup_current": 1532235776,
+    "shared_charge_components": {
+      "anon": 255889408,
+      "file": 1210200064,
+      "kernel": 65552384,
+      "shmem": 262144
+    }
+  }
+}

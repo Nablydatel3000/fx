@@ -1,0 +1,33 @@
+{
+  "id": "interactions-2024-train-v1",
+  "parent": "13430f3",
+  "purpose": "New exploratory execution experiment; does not supersede negative Alpha Discovery",
+  "archive_sha256": "0871ee9decd05917ec1abca7bf7e592995d5fb180944f1f0221425b5aaab711c",
+  "train_end_server_exclusive": "2025-01-01",
+  "test_start_server": "2025-01-08",
+  "test_end": "last confirmed bar; exclude archive last unconfirmed bar",
+  "history_status": "2024-2026 reused research history, NOT independent final",
+  "clock": "server calendar primary; Helsinki unconfirmed conversion for elapsed time; UTC fixed +2/+3 and US-DST +2/+3 sensitivity",
+  "features": {
+    "tf_minutes": 15,
+    "normalization": "previous20 completed-bar mean high-low range, NOT true-range ATR",
+    "sessions_server": [[0,8],[8,14],[14,21],[21,24]],
+    "time_trend": "session4 x sign(close-last32barclose) x side2",
+    "deviation_volatility": "z(previous20 closes) <-1 or >=1 x current range/prior20 range bins .75,1.5 x side2",
+    "momentum_regime": "one bar change/prior20 range <-.5 or >=.5 x prior8-bar directional efficiency >=.4 or below x side2",
+    "session_prior_move": "session4 x sign(close-last4barclose) x side2",
+    "compression_breakout": "prior5 range mean/prior20 range mean <.65 AND close breaks previous8 high/low x side2"
+  },
+  "hypotheses": 56,
+  "selection": "one per family by highest train fixed120m BASE net mean; >=100 train endpoints and >=30 server-days; ties ID; if none eligible family has no candidate; negative means allowed and clearly exploratory",
+  "train_endpoint": "exact 120 calendar minutes later; outcome must precede train_end, no forward filling",
+  "execution": {"lot":0.01,"sl":150,"rr":[2,3,4],"model":"A","hold_minutes":240,"trail_primary":0,"extra_variant":"RR3 trail100 with second trigger200 distance60","carry":true,"daily_target":null,"quality_deposit_usd":100000,"survival_deposit_usd":10,"leverage_scenario":200,"stopout_scenario":0.5},
+  "costs": {"base":{"spread":"historical representative","commission_roundtrip_points":8,"slippage_points_per_side":2,"swap_points_per_night_each_side":5,"wednesday_multiplier":3},"minimal":"historical spread, commission/slip/swap zero","fixed_spreads_base_other_costs":[14,18,20,25],"confirmed_broker_conditions":false},
+  "first_passage": {"split":"train-selected signals on test, descriptive; no parameter selection","price_basis":"Bid-to-Bid gross","sl_points":[50,100,150],"rr":[2,3,4],"horizon_minutes":240,"dependence_sample":"for statistics only greedily non-overlapping 240m windows per signal; NO restriction on execution trade count","missing":"stop at first gap; unknown unless prior hit; same M1 both barriers ambiguous unless opening already crosses one"},
+  "inference": "Holm over all BASE execution candidates (maximum20); nonoverlapping real trades; daily PnL clusters HAC5 and 999x circular block bootstrap5 days; min200 trades and60 days; p-values exploratory because archive reused; train56 Holm reported separately",
+  "ratings": ["positive full calendar months", "net profit"],
+  "expansion": "none within this protocol; no holdout-based reranking, new test-driven tuning or feedback",
+  "portfolio": "not combined; individual candidates only",
+  "memory_target": "RSS <280MiB; isolated cgroup charge <350M required before VPS readiness; shared cgroup observations not proof",
+  "prohibited": ["merge", "production VPS execution", "service changes", "licensed data of unverified provenance", "old artifact mutation"]
+}

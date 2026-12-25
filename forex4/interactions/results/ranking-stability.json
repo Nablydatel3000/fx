@@ -1,0 +1,25 @@
+{
+  "scope": "descriptive only; not test-based deployment selection",
+  "ids": [
+    "compression_breakout/-1/1:v0:base",
+    "deviation_volatility/1/2/-1:v0:base",
+    "compression_breakout/-1/1:v2:base",
+    "compression_breakout/-1/1:v1:base",
+    "compression_breakout/-1/1:v3:base",
+    "deviation_volatility/1/2/-1:v2:base",
+    "deviation_volatility/1/2/-1:v1:base",
+    "session_prior_move/2/1/-1:v2:base",
+    "session_prior_move/2/1/-1:v1:base",
+    "deviation_volatility/1/2/-1:v3:base",
+    "time_trend/2/1/-1:v3:base",
+    "session_prior_move/2/1/-1:v0:base",
+    "momentum_regime/1/0/-1:v1:base",
+    "momentum_regime/1/0/-1:v2:base",
+    "momentum_regime/1/0/-1:v0:base",
+    "momentum_regime/1/0/-1:v3:base",
+    "time_trend/2/1/-1:v0:base",
+    "time_trend/2/1/-1:v1:base",
+    "time_trend/2/1/-1:v2:base",
+    "session_prior_move/2/1/-1:v3:base"
+  ]
+}

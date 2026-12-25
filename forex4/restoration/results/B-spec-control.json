@@ -1,0 +1,291 @@
+{
+  "signals": 1477,
+  "period_signals": 154,
+  "gap_analysis": {
+    "gaps": {
+      "minutes": 391,
+      "intervals": 254
+    },
+    "affected": {
+      "slots": 40,
+      "missing_close": 7
+    },
+    "extra_signals": 10
+  },
+  "H0": {
+    "n": 564,
+    "net": "-36.43",
+    "pf": 0.8946,
+    "wins": 312,
+    "exits": {
+      "B": 171,
+      "SL": 379,
+      "TP": 11,
+      "calendar": 3
+    },
+    "checks": {
+      "changes": 1580,
+      "second": 97,
+      "ambiguous": 0,
+      "held_after_B": 45
+    },
+    "flagged": [
+      [
+        "2025-07-25 15:00",
+        [
+          [
+            "2025-07-25 15:33",
+            1,
+            "1.17403"
+          ],
+          [
+            "2025-07-25 15:46",
+            1,
+            "1.17403"
+          ]
+        ],
+        66,
+        "SL"
+      ]
+    ],
+    "period": {
+      "n": 58,
+      "net": "30.51",
+      "pf": 3.5988,
+      "wins": 43,
+      "exits": {
+        "B": 23,
+        "SL": 32,
+        "TP": 2,
+        "calendar": 1
+      },
+      "checks": {
+        "changes": 235,
+        "second": 15,
+        "ambiguous": 0,
+        "held_after_B": 6
+      },
+      "flagged": []
+    },
+    "diagnostic": {
+      "n": 567,
+      "net": "-37.98",
+      "pf": 0.8909,
+      "wins": 313,
+      "exits": {
+        "B": 172,
+        "SL": 381,
+        "TP": 11,
+        "calendar": 3
+      }
+    },
+    "different_trades": 3
+  },
+  "H2": {
+    "n": 564,
+    "net": "-54.41",
+    "pf": 0.8465,
+    "wins": 304,
+    "exits": {
+      "B": 177,
+      "SL": 373,
+      "TP": 11,
+      "calendar": 3
+    },
+    "checks": {
+      "changes": 1511,
+      "second": 96,
+      "ambiguous": 0,
+      "held_after_B": 41
+    },
+    "flagged": [
+      [
+        "2025-07-25 15:00",
+        [
+          [
+            "2025-07-25 15:33",
+            1,
+            "1.17401"
+          ],
+          [
+            "2025-07-25 15:46",
+            1,
+            "1.17401"
+          ]
+        ],
+        62,
+        "SL"
+      ]
+    ],
+    "period": {
+      "n": 58,
+      "net": "28.27",
+      "pf": 3.2946,
+      "wins": 42,
+      "exits": {
+        "B": 23,
+        "SL": 32,
+        "TP": 2,
+        "calendar": 1
+      },
+      "checks": {
+        "changes": 230,
+        "second": 15,
+        "ambiguous": 0,
+        "held_after_B": 6
+      },
+      "flagged": []
+    },
+    "diagnostic": {
+      "n": 567,
+      "net": "-56.06",
+      "pf": 0.8429,
+      "wins": 305,
+      "exits": {
+        "B": 178,
+        "SL": 375,
+        "TP": 11,
+        "calendar": 3
+      }
+    },
+    "different_trades": 3
+  },
+  "F14": {
+    "n": 564,
+    "net": "-40.28",
+    "pf": 0.8844,
+    "wins": 311,
+    "exits": {
+      "B": 175,
+      "SL": 375,
+      "TP": 11,
+      "calendar": 3
+    },
+    "checks": {
+      "changes": 1551,
+      "second": 96,
+      "ambiguous": 0,
+      "held_after_B": 44
+    },
+    "flagged": [
+      [
+        "2025-07-25 15:00",
+        [
+          [
+            "2025-07-25 15:33",
+            1,
+            "1.17403"
+          ],
+          [
+            "2025-07-25 15:46",
+            1,
+            "1.17403"
+          ]
+        ],
+        66,
+        "SL"
+      ]
+    ],
+    "period": {
+      "n": 58,
+      "net": "29.64",
+      "pf": 3.47,
+      "wins": 42,
+      "exits": {
+        "B": 23,
+        "SL": 32,
+        "TP": 2,
+        "calendar": 1
+      },
+      "checks": {
+        "changes": 232,
+        "second": 15,
+        "ambiguous": 0,
+        "held_after_B": 6
+      },
+      "flagged": []
+    },
+    "diagnostic": {
+      "n": 567,
+      "net": "-41.79",
+      "pf": 0.8808,
+      "wins": 312,
+      "exits": {
+        "B": 176,
+        "SL": 377,
+        "TP": 11,
+        "calendar": 3
+      }
+    },
+    "different_trades": 3
+  },
+  "BASE": {
+    "n": 564,
+    "net": "-99.62",
+    "pf": 0.7351,
+    "wins": 283,
+    "exits": {
+      "B": 181,
+      "SL": 370,
+      "TP": 11,
+      "calendar": 2
+    },
+    "checks": {
+      "changes": 1490,
+      "second": 95,
+      "ambiguous": 0,
+      "held_after_B": 37
+    },
+    "flagged": [
+      [
+        "2025-07-25 15:00",
+        [
+          [
+            "2025-07-25 15:33",
+            1,
+            "1.17401"
+          ],
+          [
+            "2025-07-25 15:46",
+            1,
+            "1.17401"
+          ]
+        ],
+        54,
+        "SL"
+      ]
+    ],
+    "period": {
+      "n": 58,
+      "net": "23.63",
+      "pf": 2.7185,
+      "wins": 38,
+      "exits": {
+        "B": 23,
+        "SL": 32,
+        "TP": 2,
+        "calendar": 1
+      },
+      "checks": {
+        "changes": 230,
+        "second": 15,
+        "ambiguous": 0,
+        "held_after_B": 6
+      },
+      "flagged": []
+    },
+    "diagnostic": {
+      "n": 567,
+      "net": "-101.51",
+      "pf": 0.7319,
+      "wins": 284,
+      "exits": {
+        "B": 182,
+        "SL": 372,
+        "TP": 11,
+        "calendar": 2
+      }
+    },
+    "different_trades": 3
+  }
+}
