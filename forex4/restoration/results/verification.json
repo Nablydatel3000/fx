@@ -1,0 +1,20 @@
+{
+  "B_csv_equal": {
+    "BASE_full.csv": true,
+    "BASE_period.csv": true,
+    "F14_full.csv": true,
+    "F14_period.csv": true,
+    "H0_full.csv": true,
+    "H0_period.csv": true,
+    "H2_full.csv": true,
+    "H2_period.csv": true,
+    "monthly.csv": true
+  },
+  "B_summary_equal": true,
+  "local_baseline_ledgers_equal": true,
+  "entry_stream_equal": true,
+  "train_execution_pairs": 40,
+  "forward_execution_pairs": 12,
+  "seconds": 180.60210140499998,
+  "fixed_protocol_commit": "7e544aa"
+}
