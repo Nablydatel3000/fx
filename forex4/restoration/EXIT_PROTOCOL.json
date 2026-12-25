@@ -1,0 +1,14 @@
+{
+ "id":"available-mean1-exits-v1",
+ "scope":"Only previously reproduced local mean-1; not a substitute for missing VPS Forex1-3/Momentum/Mega/B originals",
+ "entry":"monthly_research.plan mean-1 exactly, regenerated signal stream must equal saved NPZ",
+ "train":"2024-05-01 inclusive to 2024-11-01 exclusive server calendar",
+ "forward":"2024-11-01 through last confirmed M1; fixed parameters, continuous account, no monthly capital reset",
+ "selection":"all train Pareto frontier by positive full months and net cents; keep original baseline regardless of score; no rejection based on fixed-horizon average",
+ "base_grid":{"sl":[30,50,100,150,200,250,300],"rr":[2,3,4,5],"tp_range":[60,1000],"trail":0,"model":"C"},
+ "management_at_original_SL200_TP1000":["ordinary50","ordinary100","step100/100-200/60","step75/75-150/45","G60(existing BE-or-exit)","B120+step100","D120","E120","F120","A60","A120","A240","A480","A1440","A240+step100"],
+ "costs":"Existing monthly QUALITY exact BASE; minimal removes commission/slip/swap; fixed14/18/20/25 keep BASE other costs; scenarios not FxPro-confirmed",
+ "lot":0.01,"daily_target":null,"reinvestment":false,
+ "limits":"one origin chronological forward, not rolling walk-forward; entire archive reused; no independent final",
+ "deferred":"True no-TP, volatility-adaptive, fading/opposite-signal exits await exact original indicator/risk definitions and independent manual tests; do not emulate no-TP by a huge target"
+}
